@@ -57,9 +57,10 @@ class OcrEngineService
                 $sources[$key] = $value !== null ? 'text' : null;
             }
 
-            // Area angka dengan whitelist: hanya dijalankan kalau teks tidak menemukan total
-            // (mis. total tulisan tangan), supaya tidak membuang waktu OCR tambahan.
-            if ($fields['total_amount'] === null) {
+            $isCv = ($fields['category_slug'] ?? '') === 'cv-karyawan';
+
+            // Area angka dengan whitelist: HANYA untuk Faktur (CV bukan tentang uang)
+            if (! $isCv && $fields['total_amount'] === null) {
                 $zoneTotal = $this->readTotalFromZone($variants, $allWords);
 
                 if ($zoneTotal !== null) {
@@ -68,8 +69,8 @@ class OcrEngineService
                 }
             }
 
-            // Nomor dokumen: kalau tidak ketemu di teks, baca area di kanan kata "No/Nota/Invoice".
-            if ($fields['document_number'] === null) {
+            // Nomor dokumen: kalau tidak ketemu di teks faktur, baca area di kanan kata "No/Nota/Invoice".
+            if (! $isCv && $fields['document_number'] === null) {
                 $zoneNumber = $this->readNumberFromZone($variants, $allWords);
 
                 if ($zoneNumber !== null) {
@@ -78,8 +79,8 @@ class OcrEngineService
                 }
             }
 
-            // Status pembayaran dari stempel merah (mis. LUNAS) yang tidak terbaca di teks biasa.
-            if ($fields['payment_status'] === null && ! empty($variants['stamp'])) {
+            // Status pembayaran dari stempel merah (mis. LUNAS) HANYA untuk Faktur
+            if (! $isCv && $fields['payment_status'] === null && ! empty($variants['stamp'])) {
                 $stampStatus = $this->readStampStatus($variants['stamp']);
 
                 if ($stampStatus !== null) {
@@ -350,10 +351,17 @@ class OcrEngineService
     }
 
     /**
-     * Tebak metadata dari teks OCR. Hasilnya hanya saran awal:
-     * pengguna tetap memeriksa dan mengoreksinya di halaman verifikasi.
+     * Tebak metadata dari teks OCR untuk CV Karyawan & Faktur.
      *
-     * @return array{entity_name: ?string, document_number: ?string, document_date: ?string, total_amount: ?float, payment_status: ?string}
+     * @return array{
+     *     category_slug: string,
+     *     title: string,
+     *     entity_name: ?string,
+     *     document_number: ?string,
+     *     document_date: ?string,
+     *     total_amount: ?float,
+     *     payment_status: ?string
+     * }
      */
     public function parse(string $text): array
     {
@@ -362,13 +370,52 @@ class OcrEngineService
             ->filter()
             ->values();
 
+        $categorySlug = $this->guessCategory($text);
+        $entityName = $this->guessEntity($lines, $categorySlug, $text);
+        $documentNumber = $this->guessNumber($text, $categorySlug);
+        $documentDate = $this->guessDate($text);
+        $totalAmount = $categorySlug === 'cv-karyawan' ? 0.0 : $this->guessTotal($lines);
+        $paymentStatus = $categorySlug === 'cv-karyawan' ? 'n/a' : $this->guessPaymentStatus($text);
+        $title = $this->guessTitle($categorySlug, $entityName, $documentNumber);
+
         return [
-            'entity_name' => $this->guessEntity($lines),
-            'document_number' => $this->guessNumber($text),
-            'document_date' => $this->guessDate($text),
-            'total_amount' => $this->guessTotal($lines),
-            'payment_status' => $this->guessPaymentStatus($text),
+            'category_slug' => $categorySlug,
+            'title' => $title,
+            'entity_name' => $entityName,
+            'document_number' => $documentNumber,
+            'document_date' => $documentDate,
+            'total_amount' => $totalAmount,
+            'payment_status' => $paymentStatus,
         ];
+    }
+
+    /** Tebak jenis berkas: 'cv-karyawan' atau 'faktur'. */
+    public function guessCategory(string $text): string
+    {
+        // Pola CV Karyawan (Riwayat Hidup, Pendidikan, Pengalaman, Biodata)
+        if (preg_match('/curriculum\s*vitae|resume\b|riwayat\s*hidup|pendidikan|education|pengalaman\s*(?:kerja)?|work\s*experience|keahlian|skills\b|tempat[,\s]+tanggal\s*lahir|ttl\b|jenis\s*kelamin|informasi\s*kontak|data\s*pribadi|biodata/iu', $text)) {
+            return 'cv-karyawan';
+        }
+
+        // Pola Faktur / Dokumen Pembelian & Transaksi
+        if (preg_match('/faktur|invoice|inv\b|nota|kwitansi|surat\s*jalan|tagihan/iu', $text)) {
+            return 'faktur';
+        }
+
+        return 'faktur';
+    }
+
+    private function guessTitle(string $category, ?string $entityName, ?string $docNumber): string
+    {
+        if ($category === 'cv-karyawan') {
+            return $entityName ? "CV - {$entityName}" : "CV Karyawan";
+        }
+
+        if ($docNumber) {
+            return "Faktur No. {$docNumber}";
+        }
+
+        return $entityName ? "Faktur - {$entityName}" : "Faktur Transaksi";
     }
 
     /** Cap "LUNAS" / "BELUM LUNAS" pada dokumen. Null kalau tidak ada kata kuncinya. */
@@ -396,8 +443,38 @@ class OcrEngineService
         return null;
     }
 
-    private function guessEntity($lines): ?string
+    private function guessEntity($lines, string $category = 'faktur', string $text = ''): ?string
     {
+        // ── KASUS 1: CV KARYAWAN (Cari Nama Pelamar / Kandidat) ──
+        if ($category === 'cv-karyawan') {
+            // A) Pola eksplit: "Nama / Nama Lengkap: Budi Santoso"
+            if (preg_match('/(?:nama\s*(?:lengkap)?|name|full\s*name)\s*[:.\-]?\s*([A-Za-z\s.\'`]{3,50})/iu', $text, $match)) {
+                $name = trim($match[1]);
+                if (! preg_match('/(?:tempat|tanggal|alamat|jenis|pendidikan|agama|telepon|email)/iu', $name)) {
+                    return mb_substr($name, 0, 100);
+                }
+            }
+
+            // B) Baris teratas CV: Nama orang biasanya tertulis jelas di baris 1-5
+            foreach ($lines->take(6) as $line) {
+                // Abaikan judul dokumen dan header
+                if (preg_match('/^(?:curriculum\s*vitae|resume|daftar\s*riwayat\s*hidup|biodata|data\s*pribadi|personal|profile|tentang\s*saya)/iu', $line)) {
+                    continue;
+                }
+
+                $clean = $this->cleanEntity($line);
+                if (! $clean) {
+                    continue;
+                }
+
+                // Nama orang: hanya huruf & titik/koma gelar, panjang 3-45 karakter, minimal 1 spasi (2 kata)
+                if (preg_match('/^[A-Za-z\s.\',`]{3,45}$/u', $clean) && str_contains($clean, ' ')) {
+                    return mb_substr($clean, 0, 100);
+                }
+            }
+        }
+
+        // ── KASUS 2: FAKTUR / INVOICE (Cari Nama Perusahaan / Supplier / Klien) ──
         // 1) Baris dengan awalan badan usaha: UD., PT., CV., TB., Toko, Koperasi.
         foreach ($lines->take(10) as $line) {
             if (preg_match('/\b(?:UD|PT|CV|PD|TB)\b\.?\s*\pL|(?i:\b(?:toko|koperasi)\s+\pL)/u', $line)) {
@@ -416,7 +493,7 @@ class OcrEngineService
 
             if ($letters < 3
                 || $digits > $letters
-                || preg_match('/^(nota|faktur|invoice|struk|kwitansi|tanggal|tgl|no\b|nomor|kasir)/iu', $line)
+                || preg_match('/^(nota|faktur|invoice|struk|kwitansi|tanggal|tgl|no\b|nomor|kasir|curriculum|resume)/iu', $line)
                 || preg_match('/\d{1,2}\s+[a-z]{3,9}\.?\s+\d{4}/iu', $line)) {
                 continue;
             }
@@ -441,17 +518,39 @@ class OcrEngineService
         return $clean !== '' ? mb_substr($clean, 0, 255) : null;
     }
 
-    private function guessNumber(string $text): ?string
+    private function guessNumber(string $text, string $category = 'faktur'): ?string
     {
+        // ── KASUS 1: CV KARYAWAN (Cari NIK KTP atau Nomor Telepon / HP) ──
+        if ($category === 'cv-karyawan') {
+            // NIK 16 Digit
+            if (preg_match('/\b(\d{16})\b/', $text, $m)) {
+                return $m[1];
+            }
+
+            // No HP / WhatsApp: 08xxx (10 - 13 digit)
+            if (preg_match('/\b(08[1-9]\d{7,11})\b/', $text, $m)) {
+                return $m[1];
+            }
+
+            // Nomor kontak dengan label (No. HP / Telp / WA)
+            if (preg_match('/(?:nik|no\.?\s*ktp|telepon|no\.?\s*hp|phone|wa|whatsapp)\s*[:.\-]?\s*([0-9+\s\-]{8,20})/iu', $text, $m)) {
+                $clean = preg_replace('/[^\d+]/', '', $m[1]);
+                if (strlen($clean) >= 8) {
+                    return $clean;
+                }
+            }
+        }
+
+        // ── KASUS 2: FAKTUR (Cari Nomor Faktur / Invoice) ──
         $pattern = '/\b(?:nomor|no\b\.?|invoice|inv\b\.?|faktur)(?:\s+(?:faktur|invoice|nota|surat))?[\s|]*[:.#\-]?[\s|]*([A-Z0-9][A-Z0-9\/\-\.]{2,})/iu';
 
         // "No. 77" pada alamat (Blok/Jl./Telp) bukan nomor dokumen.
-        $text = implode("\n", array_filter(
+        $textLines = implode("\n", array_filter(
             preg_split('/\R/u', $text),
             fn ($line) => ! preg_match('/\b(?:blok|jl|jalan|lt|los|telp|tlp|rt|rw)\b/iu', $line)
         ));
 
-        if (preg_match_all($pattern, $text, $matches)) {
+        if (preg_match_all($pattern, $textLines, $matches)) {
             foreach ($matches[1] as $candidate) {
                 $candidate = rtrim($candidate, '.-/');
 

@@ -13,6 +13,7 @@
         'quantity' => $i->quantity,
         'unit_price' => (float) $i->unit_price,
     ])->all());
+    $isCv = $document->category?->slug === 'cv-karyawan';
 @endphp
 
 @section('content')
@@ -84,41 +85,10 @@
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="document_number" class="field-label">Nomor Dokumen / Nota</label>
-                        <input id="document_number" name="document_number" type="text" value="{{ old('document_number', $document->document_number) }}"
-                               class="field-input font-mono @error('document_number') border-rose-400 @enderror">
-                        @error('document_number') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    </div>
-
-                    <div>
-                        <label for="entity_name" class="field-label">Supplier / Instansi</label>
-                        <input id="entity_name" name="entity_name" type="text" value="{{ old('entity_name', $document->entity_name) }}"
-                               class="field-input @error('entity_name') border-rose-400 @enderror">
-                        @error('entity_name') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    </div>
-
-                    <div>
-                        <label for="document_date" class="field-label">Tanggal Dokumen</label>
-                        <input id="document_date" name="document_date" type="date" value="{{ $dateValue('document_date') }}"
-                               class="field-input @error('document_date') border-rose-400 @enderror">
-                        @error('document_date') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    </div>
-
-                    <div>
-                        <label for="due_date" class="field-label">Tanggal Jatuh Tempo</label>
-                        <input id="due_date" name="due_date" type="date" value="{{ $dateValue('due_date') }}"
-                               class="field-input @error('due_date') border-rose-400 @enderror">
-                        @error('due_date') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    </div>
-                </div>
-
-                <div class="grid gap-4 sm:grid-cols-2 pt-2 border-t border-slate-100">
-                    <div>
                         <label for="category_id" class="field-label">Kategori Dokumen <span class="text-rose-500">*</span></label>
                         <select id="category_id" name="category_id" required class="field-input @error('category_id') border-rose-400 @enderror">
-                            <option value="">-- Pilih Kategori --</option>
                             @foreach ($categories as $category)
-                                <option value="{{ $category->id }}" @selected((string) old('category_id', $document->category_id) === (string) $category->id)>
+                                <option value="{{ $category->id }}" data-slug="{{ $category->slug }}" @selected((string) old('category_id', $document->category_id) === (string) $category->id)>
                                     {{ $category->name }}
                                 </option>
                             @endforeach
@@ -127,27 +97,57 @@
                     </div>
 
                     <div>
-                        <label for="importance_level" class="field-label">Tingkat Kepentingan</label>
+                        <label for="importance_level" class="field-label">Tingkat Kerahasiaan</label>
                         <select id="importance_level" name="importance_level" class="field-input">
-                            @foreach (['biasa' => 'Biasa (Standar)', 'penting' => 'Penting (Prioritas)', 'rahasia' => 'Rahasia (Khusus Pemilik)'] as $value => $label)
+                            @foreach (['biasa' => 'Biasa (Standar Arsip)', 'penting' => 'Penting (Prioritas)', 'rahasia' => 'Rahasia (Khusus Pemilik)'] as $value => $label)
                                 <option value="{{ $value }}" @selected(old('importance_level', $document->importance_level) === $value)>{{ $label }}</option>
                             @endforeach
                         </select>
                     </div>
 
                     <div>
-                        <label for="total_amount" class="field-label">Total Nominal (Rp)</label>
+                        <label for="document_number" id="label-document_number" class="field-label">Nomor Dokumen / NIK / Kontak</label>
+                        <input id="document_number" name="document_number" type="text" value="{{ old('document_number', $document->document_number) }}"
+                               class="field-input font-mono @error('document_number') border-rose-400 @enderror">
+                        @error('document_number') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div>
+                        <label for="entity_name" id="label-entity_name" class="field-label">Nama Pelamar (CV) / Supplier (Faktur)</label>
+                        <input id="entity_name" name="entity_name" type="text" value="{{ old('entity_name', $document->entity_name) }}"
+                               class="field-input @error('entity_name') border-rose-400 @enderror">
+                        @error('entity_name') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div>
+                        <label for="document_date" id="label-document_date" class="field-label">Tanggal Dokumen</label>
+                        <input id="document_date" name="document_date" type="date" value="{{ $dateValue('document_date') }}"
+                               class="field-input @error('document_date') border-rose-400 @enderror">
+                        @error('document_date') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div id="due-date-container">
+                        <label for="due_date" class="field-label">Tanggal Jatuh Tempo</label>
+                        <input id="due_date" name="due_date" type="date" value="{{ $dateValue('due_date') }}"
+                               class="field-input @error('due_date') border-rose-400 @enderror">
+                        @error('due_date') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
+                {{-- Bagian Finansial (Hanya untuk Faktur) --}}
+                <div id="financial-group" class="grid gap-4 sm:grid-cols-2 pt-2 border-t border-slate-100">
+                    <div>
+                        <label for="total_amount" class="field-label">Total Nilai Faktur (Rp)</label>
                         <input id="total_amount" name="total_amount" type="number" min="0" step="any" 
                                value="{{ old('total_amount', $document->total_amount > 0 ? (float) $document->total_amount : '') }}"
                                class="field-input font-mono font-bold text-slate-900 @error('total_amount') border-rose-400 @enderror">
-                        <p class="mt-1 text-[11px] text-slate-400">Kosongkan jika ingin dihitung dari total rincian barang.</p>
                         @error('total_amount') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                     </div>
 
                     <div>
                         <label for="payment_status" class="field-label">Status Pembayaran</label>
                         <select id="payment_status" name="payment_status" class="field-input">
-                            @foreach (['n/a' => 'Bukan Tagihan (N/A)', 'belum_lunas' => 'Belum Lunas', 'lunas' => 'Lunas'] as $value => $label)
+                            @foreach (['belum_lunas' => 'Belum Lunas', 'lunas' => 'Lunas', 'n/a' => 'Bukan Tagihan (N/A)'] as $value => $label)
                                 <option value="{{ $value }}" @selected(old('payment_status', $document->payment_status) === $value)>{{ $label }}</option>
                             @endforeach
                         </select>
@@ -155,7 +155,7 @@
                 </div>
 
                 {{-- Invoice Items Breakdown --}}
-                <fieldset class="pt-4 border-t border-slate-100">
+                <fieldset id="items-fieldset" class="pt-4 border-t border-slate-100">
                     <div class="flex items-center justify-between mb-3">
                         <legend class="text-xs font-bold uppercase tracking-wider text-slate-700">Rincian Barang / Item Nota</legend>
                         <button type="button" id="add-item" class="btn-secondary !py-1.5 !px-3 !text-xs font-semibold">
@@ -168,6 +168,13 @@
 
                     <div id="items" class="space-y-2">
                         @foreach ($rows as $index => $row)
+                            @include('documents._item-row', ['index' => $index, 'row' => $row])
+                        @endforeach
+                    </div>
+                    @error('items.*.item_name') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    @error('items.*.quantity') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    @error('items.*.unit_price') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                </fieldset>
                             @include('documents._item-row', ['index' => $index, 'row' => $row])
                         @endforeach
                     </div>
@@ -213,6 +220,45 @@
             const button = event.target.closest('[data-remove-item]');
             if (button) button.closest('[data-item-row]').remove();
         });
+
+        // Sync Tampilan Sesuai Jenis Dokumen (CV vs Faktur)
+        const catSelect = document.getElementById('category_id');
+        const dueDateWrap = document.getElementById('due-date-container');
+        const finGroup = document.getElementById('financial-group');
+        const itemsFieldset = document.getElementById('items-fieldset');
+        const labelEntity = document.getElementById('label-entity_name');
+        const labelDocNum = document.getElementById('label-document_number');
+        const labelDocDate = document.getElementById('label-document_date');
+
+        function syncEditUi() {
+            if (!catSelect) return;
+            const opt = catSelect.options[catSelect.selectedIndex];
+            const slug = opt ? opt.getAttribute('data-slug') : '';
+            const isCv = slug === 'cv-karyawan' || (opt && opt.textContent.toLowerCase().includes('cv'));
+
+            if (isCv) {
+                if (dueDateWrap) dueDateWrap.classList.add('hidden');
+                if (finGroup) finGroup.classList.add('hidden');
+                if (itemsFieldset) itemsFieldset.classList.add('hidden');
+
+                if (labelEntity) labelEntity.textContent = 'Nama Lengkap Pelamar / Karyawan';
+                if (labelDocNum) labelDocNum.textContent = 'NIK / Nomor Kontak / WhatsApp';
+                if (labelDocDate) labelDocDate.textContent = 'Tanggal Berkas / Lahir';
+            } else {
+                if (dueDateWrap) dueDateWrap.classList.remove('hidden');
+                if (finGroup) finGroup.classList.remove('hidden');
+                if (itemsFieldset) itemsFieldset.classList.remove('hidden');
+
+                if (labelEntity) labelEntity.textContent = 'Supplier / Instansi / Toko';
+                if (labelDocNum) labelDocNum.textContent = 'Nomor Faktur / Invoice';
+                if (labelDocDate) labelDocDate.textContent = 'Tanggal Faktur';
+            }
+        }
+
+        if (catSelect) {
+            catSelect.addEventListener('change', syncEditUi);
+            syncEditUi();
+        }
     })();
 </script>
 @endpush

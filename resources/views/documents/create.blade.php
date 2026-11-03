@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
 @section('title', 'Unggah Dokumen Baru')
-@section('heading', 'Unggah Dokumen & Nota Baru')
-@section('subheading', 'Langkah 1: Upload Berkas')
+@section('heading', 'Unggah Berkas Baru')
+@section('subheading', 'Langkah 1: Upload CV Karyawan atau Faktur')
 
 @section('content')
     <div class="mx-auto max-w-3xl">
@@ -12,7 +12,7 @@
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white shadow-md shadow-brand-500/20">1</span>
                 <div>
                     <h3 class="text-sm font-bold text-slate-900">Unggah Berkas</h3>
-                    <p class="text-xs text-slate-500 font-medium">Pilih foto nota atau dokumen</p>
+                    <p class="text-xs text-slate-500 font-medium">CV Karyawan atau Faktur</p>
                 </div>
             </div>
             <div class="h-0.5 w-12 bg-slate-200 sm:w-20"></div>
@@ -20,15 +20,15 @@
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-sm font-bold text-slate-600">2</span>
                 <div>
                     <h3 class="text-sm font-bold text-slate-900">Pemindaian OCR</h3>
-                    <p class="text-xs text-slate-500 font-medium">Ekstraksi teks otomatis</p>
+                    <p class="text-xs text-slate-500 font-medium">Deteksi cerdas data</p>
                 </div>
             </div>
             <div class="h-0.5 w-12 bg-slate-200 sm:w-20"></div>
             <div class="flex items-center gap-3 opacity-60">
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-sm font-bold text-slate-600">3</span>
                 <div>
-                    <h3 class="text-sm font-bold text-slate-900">Verifikasi & Simpan</h3>
-                    <p class="text-xs text-slate-500 font-medium">Koreksi & pilih kategori</p>
+                    <h3 class="text-sm font-bold text-slate-900">Verifikasi Data</h3>
+                    <p class="text-xs text-slate-500 font-medium">Form adaptif sesuai berkas</p>
                 </div>
             </div>
         </div>
@@ -36,9 +36,9 @@
         {{-- Upload Container Card --}}
         <div class="card-base p-6 sm:p-8">
             <div class="mb-6">
-                <h2 class="text-lg font-bold text-slate-900">Pilih Berkas Dokumen Toko</h2>
+                <h2 class="text-lg font-bold text-slate-900">Pilih Berkas CV Karyawan atau Faktur</h2>
                 <p class="mt-1 text-sm text-slate-500">
-                    Sistem mendukung gambar foto nota (JPG, PNG, WEBP) untuk pembacaan OCR otomatis, serta file PDF untuk pengarsipan langsung.
+                    Unggah berkas CV riwayat hidup karyawan atau faktur pembelian. Sistem otomatis mendeteksi jenis dokumen melalui pemindaian OCR.
                 </p>
             </div>
 

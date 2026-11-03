@@ -8,6 +8,7 @@
     $isImage = str_starts_with($document->file_mime_type, 'image/');
     $fileUrl = route('documents.file', $document->id);
     $dash = fn ($value) => filled($value) ? $value : '-';
+    $isCv = $document->category?->slug === 'cv-karyawan';
 @endphp
 
 @section('content')
@@ -90,76 +91,78 @@
 
                 <div class="grid gap-y-4 gap-x-6 sm:grid-cols-2 text-sm">
                     <div>
-                        <span class="block text-xs font-semibold text-slate-400">Nomor Dokumen</span>
+                        <span class="block text-xs font-semibold text-slate-400">{{ $isCv ? 'NIK / Nomor Kontak (HP/WA)' : 'Nomor Dokumen / Invoice' }}</span>
                         <span class="mt-0.5 block font-mono font-bold text-slate-900">{{ $dash($document->document_number) }}</span>
                     </div>
 
                     <div>
-                        <span class="block text-xs font-semibold text-slate-400">Supplier / Instansi</span>
+                        <span class="block text-xs font-semibold text-slate-400">{{ $isCv ? 'Nama Pelamar / Karyawan' : 'Supplier / Perusahaan' }}</span>
                         <span class="mt-0.5 block font-bold text-slate-900">{{ $dash($document->entity_name) }}</span>
                     </div>
 
                     <div>
                         <span class="block text-xs font-semibold text-slate-400">Kategori Arsip</span>
-                        <span class="mt-0.5 inline-block badge-slate font-medium">
+                        <span class="mt-0.5 inline-block {{ $isCv ? 'badge-emerald' : 'badge-blue' }} font-medium">
                             {{ $dash($document->category?->name) }}
                         </span>
                     </div>
 
                     <div>
-                        <span class="block text-xs font-semibold text-slate-400">Status Pembayaran</span>
-                        <div class="mt-0.5">
-                            @if ($document->payment_status === 'lunas')
-                                <span class="badge-emerald">
-                                    <span class="h-1.5 w-1.5 rounded-full bg-brand-500"></span>
-                                    Lunas
-                                </span>
-                            @elseif ($document->payment_status === 'belum_lunas')
-                                <span class="badge-amber">
-                                    <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-                                    Belum Lunas
-                                </span>
-                            @else
-                                <span class="badge-slate">Bukan Tagihan (N/A)</span>
-                            @endif
-                        </div>
-                    </div>
-
-                    <div>
-                        <span class="block text-xs font-semibold text-slate-400">Tanggal Dokumen</span>
+                        <span class="block text-xs font-semibold text-slate-400">{{ $isCv ? 'Tanggal Berkas / Lahir' : 'Tanggal Faktur' }}</span>
                         <span class="mt-0.5 block font-medium text-slate-800">{{ $dash($document->document_date?->translatedFormat('d F Y')) }}</span>
                     </div>
 
-                    <div>
-                        <span class="block text-xs font-semibold text-slate-400">Batas Jatuh Tempo</span>
-                        <span class="mt-0.5 block font-medium text-slate-800">
-                            @if ($document->due_date)
-                                {{ $document->due_date->translatedFormat('d F Y') }}
-                                @if ($document->payment_status === 'belum_lunas')
-                                    @php
-                                        $diff = now()->startOfDay()->diffInDays($document->due_date->startOfDay(), false);
-                                    @endphp
-                                    @if ($diff < 0)
-                                        <span class="ml-1 text-xs font-bold text-rose-600">(Lewat {{ abs($diff) }} hari)</span>
-                                    @elseif ($diff == 0)
-                                        <span class="ml-1 text-xs font-bold text-amber-600">(Hari ini!)</span>
-                                    @else
-                                        <span class="ml-1 text-xs text-slate-500">({{ $diff }} hari lagi)</span>
-                                    @endif
-                                @endif
-                            @else
-                                -
-                            @endif
-                        </span>
-                    </div>
-
-                    <div class="sm:col-span-2 rounded-xl bg-slate-50 p-4 border border-slate-200/80 flex items-center justify-between">
+                    @if (! $isCv)
                         <div>
-                            <span class="block text-xs font-bold uppercase tracking-wider text-slate-500">Total Akumulasi Nominal</span>
-                            <span class="text-xs text-slate-400">Termasuk pajak & biaya terkait nota</span>
+                            <span class="block text-xs font-semibold text-slate-400">Status Pembayaran</span>
+                            <div class="mt-0.5">
+                                @if ($document->payment_status === 'lunas')
+                                    <span class="badge-emerald">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-brand-500"></span>
+                                        Lunas
+                                    </span>
+                                @elseif ($document->payment_status === 'belum_lunas')
+                                    <span class="badge-amber">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+                                        Belum Lunas
+                                    </span>
+                                @else
+                                    <span class="badge-slate">Bukan Tagihan (N/A)</span>
+                                @endif
+                            </div>
                         </div>
-                        <span class="text-2xl font-mono font-extrabold text-slate-900">{{ $document->formattedAmount() }}</span>
-                    </div>
+
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-400">Batas Jatuh Tempo</span>
+                            <span class="mt-0.5 block font-medium text-slate-800">
+                                @if ($document->due_date)
+                                    {{ $document->due_date->translatedFormat('d F Y') }}
+                                    @if ($document->payment_status === 'belum_lunas')
+                                        @php
+                                            $diff = now()->startOfDay()->diffInDays($document->due_date->startOfDay(), false);
+                                        @endphp
+                                        @if ($diff < 0)
+                                            <span class="ml-1 text-xs font-bold text-rose-600">(Lewat {{ abs($diff) }} hari)</span>
+                                        @elseif ($diff == 0)
+                                            <span class="ml-1 text-xs font-bold text-amber-600">(Hari ini!)</span>
+                                        @else
+                                            <span class="ml-1 text-xs text-slate-500">({{ $diff }} hari lagi)</span>
+                                        @endif
+                                    @endif
+                                @else
+                                    -
+                                @endif
+                            </span>
+                        </div>
+
+                        <div class="sm:col-span-2 rounded-xl bg-slate-50 p-4 border border-slate-200/80 flex items-center justify-between">
+                            <div>
+                                <span class="block text-xs font-bold uppercase tracking-wider text-slate-500">Total Akumulasi Nominal</span>
+                                <span class="text-xs text-slate-400">Nilai transaksi faktur pembelian</span>
+                            </div>
+                            <span class="text-2xl font-mono font-extrabold text-slate-900">{{ $document->formattedAmount() }}</span>
+                        </div>
+                    @endif
                 </div>
             </div>
 

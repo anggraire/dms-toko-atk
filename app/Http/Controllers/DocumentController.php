@@ -144,9 +144,19 @@ class DocumentController extends Controller
             ], 500);
         }
 
+        $fields = $result['fields'];
+
+        // Cocokkan slug kategori hasil tebakan OCR ke ID kategori di database
+        if (! empty($fields['category_slug'])) {
+            $category = Category::where('slug', $fields['category_slug'])->first();
+            if ($category) {
+                $fields['category_id'] = $category->id;
+            }
+        }
+
         $document->update(array_merge(
             ['ocr_text' => $result['text']],
-            array_filter($result['fields'], fn ($value) => $value !== null)
+            array_filter($fields, fn ($value) => $value !== null)
         ));
 
         AuditLogger::log('ocr', $document->id, 'Menjalankan OCR pada dokumen');
@@ -154,7 +164,7 @@ class DocumentController extends Controller
         return response()->json([
             'ok' => true,
             'text' => $result['text'],
-            'fields' => $result['fields'],
+            'fields' => $fields,
             'sources' => $result['sources'],
             'warnings' => $result['warnings'],
         ]);

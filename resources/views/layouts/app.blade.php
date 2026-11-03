@@ -17,8 +17,7 @@
         // 'MASTER DATA' => [
         //     ['label' => 'Kategori Dokumen','route' => 'categories.index', 'match' => 'categories.*', 'icon' => 'tag'],
         // ],
-        'ANALITIK & SISTEM' => [
-            ['label' => 'Laporan Rekap',   'route' => 'reports.index',    'match' => 'reports.*',    'icon' => 'chart'],
+        'SISTEM' => [
             ['label' => 'Log Aktivitas',   'route' => 'audit-logs.index', 'match' => 'audit-logs.*', 'icon' => 'clock', 'only' => 'pemilik'],
         ],
     ];
@@ -30,7 +29,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Dashboard') · DMS UMKM Toko ATK</title>
+    <title>@yield('title', 'Dashboard') · DMS SDM & Keuangan</title>
     
     {{-- Google Fonts: Plus Jakarta Sans & JetBrains Mono --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -58,8 +57,8 @@
                 </svg>
             </div>
             <div>
-                <span class="block text-base font-bold tracking-tight text-white">DMS Toko ATK</span>
-                <span class="block text-[11px] font-medium tracking-wider text-slate-400 uppercase">Sistem Arsip & OCR</span>
+                <span class="block text-base font-bold tracking-tight text-white">DMS SDM & Keuangan</span>
+                <span class="block text-[11px] font-medium tracking-wider text-slate-400 uppercase">CV Karyawan · Faktur</span>
             </div>
         </a>
 
@@ -173,11 +172,11 @@
             </div>
 
             @if (!request()->routeIs('documents.create'))
-                <a href="{{ route('documents.create') }}" class="btn-primary !py-2 !text-xs sm:!text-sm">
+                <a href="{{ route('documents.create') }}" class="btn-primary !py-2 !text-xs sm:!text-sm shadow-md shadow-brand-600/20">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
                     </svg>
-                    <span>Unggah Nota</span>
+                    <span>Unggah Berkas Baru</span>
                 </a>
             @endif
         </div>
@@ -219,7 +218,7 @@
 
     {{-- Subtle Page Footer --}}
     <footer class="border-t border-slate-200/70 bg-white/50 py-4 px-6 text-center text-xs text-slate-400">
-        &copy; {{ date('Y') }} Sistem Manajemen Dokumen (DMS) UMKM Toko ATK. Powered by Tesseract OCR & Laravel.
+        &copy; {{ date('Y') }} DMS SDM &amp; Keuangan — Sistem Arsip CV Karyawan &amp; Faktur. Powered by Laravel.
     </footer>
 </div>
 

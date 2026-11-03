@@ -130,11 +130,70 @@
                     </div>
                 @endif
 
-                {{-- Basic Document Header Info --}}
+                {{-- ═══════════════════════════════════════════════════════
+                     STEP 1: PILIHAN JENIS DOKUMEN (VISUAL SWITCHER)
+                ═══════════════════════════════════════════════════════ --}}
                 <div>
-                    <label for="title" class="field-label">Judul Dokumen / Nama Arsip <span class="text-rose-500">*</span></label>
+                    <label class="field-label !mb-2.5">Pilih Jenis Dokumen yang Diarsipkan <span class="text-rose-500">*</span></label>
+                    <div class="grid grid-cols-2 gap-3.5">
+                        {{-- Tombol CV Karyawan --}}
+                        <button type="button" id="btn-type-cv"
+                                class="type-btn group relative flex items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white p-4 text-left transition-all hover:border-emerald-300">
+                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+                                </svg>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-sm font-extrabold text-slate-900 group-hover:text-emerald-700">CV Karyawan</span>
+                                    <span id="badge-detected-cv" class="hidden rounded-full bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-700">Terdeteksi OCR</span>
+                                </div>
+                                <p class="mt-0.5 text-[11px] text-slate-500 leading-tight">Data pelamar, kontak, riwayat hidup</p>
+                            </div>
+                        </button>
+
+                        {{-- Tombol Faktur --}}
+                        <button type="button" id="btn-type-faktur"
+                                class="type-btn group relative flex items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white p-4 text-left transition-all hover:border-blue-300">
+                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-200 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/>
+                                </svg>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-sm font-extrabold text-slate-900 group-hover:text-blue-700">Faktur Transaksi</span>
+                                    <span id="badge-detected-faktur" class="hidden rounded-full bg-blue-100 px-1.5 py-0.2 text-[9px] font-bold text-blue-700">Terdeteksi OCR</span>
+                                </div>
+                                <p class="mt-0.5 text-[11px] text-slate-500 leading-tight">Invoice supplier, nota transaksi</p>
+                            </div>
+                        </button>
+                    </div>
+
+                    {{-- Dropdown Kategori Tersembunyi (Disinkronkan secara otomatis) --}}
+                    <select id="category_id" name="category_id" required class="hidden">
+                        @foreach ($categories as $category)
+                            <option value="{{ $category->id }}" data-slug="{{ $category->slug }}" @selected((string) old('category_id', $document->category_id) === (string) $category->id)>
+                                {{ $category->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('category_id') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                </div>
+
+                {{-- Banner Kontekstual Form --}}
+                <div id="form-context-banner" class="rounded-2xl border p-4 transition-all">
+                    {{-- Dinamis via JavaScript --}}
+                </div>
+
+                {{-- ═══════════════════════════════════════════════════════
+                     STEP 2: FORM ISIAN ADAPTIF
+                ═══════════════════════════════════════════════════════ --}}
+                <div>
+                    <label for="title" id="label-title" class="field-label">Judul Dokumen / Nama Arsip <span class="text-rose-500">*</span></label>
                     <input id="title" name="title" type="text" required value="{{ old('title', $document->title) }}"
-                           placeholder="Contoh: Faktur Pembelian Kertas & Alat Tulis"
+                           placeholder="Contoh: CV - Ahmad Fauzi atau Faktur No. 102"
                            class="field-input @error('title') border-rose-400 @enderror">
                     @error('title') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                 </div>
@@ -142,29 +201,29 @@
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <div class="flex items-center justify-between mb-1.5">
-                            <label for="document_number" class="field-label !mb-0">Nomor Dokumen / Nota</label>
-                            <span id="badge-document_number" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
-                        </div>
-                        <input id="document_number" name="document_number" type="text" value="{{ old('document_number', $document->document_number) }}"
-                               placeholder="Contoh: INV-2026/10/089"
-                               class="field-input font-mono @error('document_number') border-rose-400 @enderror">
-                        @error('document_number') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    </div>
-
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label for="entity_name" class="field-label !mb-0">Nama Supplier / Klien</label>
+                            <label for="entity_name" id="label-entity_name" class="field-label !mb-0">Nama Karyawan / Pelamar</label>
                             <span id="badge-entity_name" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
                         </div>
                         <input id="entity_name" name="entity_name" type="text" value="{{ old('entity_name', $document->entity_name) }}"
-                               placeholder="Contoh: PT. Sinar Dunia Perkasa"
+                               placeholder="Contoh: Ahmad Fauzi"
                                class="field-input @error('entity_name') border-rose-400 @enderror">
                         @error('entity_name') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                     </div>
 
                     <div>
                         <div class="flex items-center justify-between mb-1.5">
-                            <label for="document_date" class="field-label !mb-0">Tanggal Dokumen</label>
+                            <label for="document_number" id="label-document_number" class="field-label !mb-0">NIK / Nomor Kontak / WhatsApp</label>
+                            <span id="badge-document_number" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
+                        </div>
+                        <input id="document_number" name="document_number" type="text" value="{{ old('document_number', $document->document_number) }}"
+                               placeholder="Contoh: 08123456789 atau 320101..."
+                               class="field-input font-mono @error('document_number') border-rose-400 @enderror">
+                        @error('document_number') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="document_date" id="label-document_date" class="field-label !mb-0">Tanggal Dokumen / Lahir</label>
                             <span id="badge-document_date" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
                         </div>
                         <input id="document_date" name="document_date" type="date" value="{{ $dateValue('document_date') }}"
@@ -172,89 +231,82 @@
                         @error('document_date') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                     </div>
 
-                    <div>
+                    {{-- Jatuh Tempo (HANYA MUNCUL DI FAKTUR) --}}
+                    <div id="due-date-container">
                         <label for="due_date" class="field-label">Tanggal Jatuh Tempo</label>
                         <input id="due_date" name="due_date" type="date" value="{{ $dateValue('due_date') }}"
                                class="field-input @error('due_date') border-rose-400 @enderror">
-                        <p class="mt-1 text-[11px] text-slate-400">Diisi jika dokumen memiliki batas akhir pembayaran</p>
+                        <p class="mt-1 text-[11px] text-slate-400">Batas akhir pembayaran tagihan faktur</p>
                         @error('due_date') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                     </div>
-                </div>
 
-                {{-- Categorization & Financial Classification --}}
-                <div class="grid gap-4 sm:grid-cols-2 pt-2 border-t border-slate-100">
-                    <div>
-                        <label for="category_id" class="field-label">Kategori Dokumen <span class="text-rose-500">*</span></label>
-                        <select id="category_id" name="category_id" required class="field-input @error('category_id') border-rose-400 @enderror">
-                            <option value="">-- Pilih Kategori Arsip --</option>
-                            @foreach ($categories as $category)
-                                <option value="{{ $category->id }}" @selected((string) old('category_id', $document->category_id) === (string) $category->id)>
-                                    {{ $category->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('category_id') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    </div>
-
-                    <div>
-                        <label for="importance_level" class="field-label">Tingkat Kepentingan</label>
+                    {{-- Tingkat Kepentingan --}}
+                    <div id="importance-container">
+                        <label for="importance_level" class="field-label">Tingkat Kerahasiaan / Kepentingan</label>
                         <select id="importance_level" name="importance_level" class="field-input">
-                            @foreach (['biasa' => 'Biasa (Standar)', 'penting' => 'Penting (Prioritas)', 'rahasia' => 'Rahasia (Khusus Pemilik)'] as $value => $label)
+                            @foreach (['biasa' => 'Biasa (Standar Arsip)', 'penting' => 'Penting (Prioritas)', 'rahasia' => 'Rahasia (Khusus Pemilik)'] as $value => $label)
                                 <option value="{{ $value }}" @selected(old('importance_level', $document->importance_level) === $value)>{{ $label }}</option>
                             @endforeach
                         </select>
                     </div>
-
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label for="total_amount" class="field-label !mb-0">Total Nominal Transaksi (Rp)</label>
-                            <span id="badge-total_amount" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
-                        </div>
-                        <input id="total_amount" name="total_amount" type="number" min="0" step="any" 
-                               value="{{ old('total_amount', $document->total_amount > 0 ? (float) $document->total_amount : '') }}"
-                               placeholder="0"
-                               class="field-input font-mono font-bold text-slate-900 @error('total_amount') border-rose-400 @enderror">
-                        <p class="mt-1 text-[11px] text-slate-400">Kosongkan jika ingin dihitung dari total rincian barang.</p>
-                        @error('total_amount') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    </div>
-
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label for="payment_status" class="field-label !mb-0">Status Pembayaran</label>
-                            <span id="badge-payment_status" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">Cap Stempel Lunas</span>
-                        </div>
-                        <select id="payment_status" name="payment_status" class="field-input">
-                            @foreach (['n/a' => 'Bukan Tagihan (N/A)', 'belum_lunas' => 'Belum Lunas (Terutang)', 'lunas' => 'Lunas'] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('payment_status', $document->payment_status) === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
                 </div>
 
-                {{-- Invoice Items Breakdown Section --}}
-                <fieldset class="pt-4 border-t border-slate-100">
-                    <div class="flex items-center justify-between mb-3">
+                {{-- ═══════════════════════════════════════════════════════
+                     BAGIAN FINANSIAL (HANYA AKTIF SAAT FAKTUR DIPILIH)
+                ═══════════════════════════════════════════════════════ --}}
+                <div id="faktur-financial-group" class="space-y-6 pt-2 border-t border-slate-100">
+                    <div class="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <legend class="text-xs font-bold uppercase tracking-wider text-slate-700">Rincian Barang / Item Nota</legend>
-                            <p class="text-[11px] text-slate-500">Opsional: Catat barang individual untuk faktur pembelian ATK</p>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="total_amount" class="field-label !mb-0">Total Nilai Faktur (Rp)</label>
+                                <span id="badge-total_amount" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
+                            </div>
+                            <input id="total_amount" name="total_amount" type="number" min="0" step="any" 
+                                   value="{{ old('total_amount', $document->total_amount > 0 ? (float) $document->total_amount : '') }}"
+                                   placeholder="0"
+                                   class="field-input font-mono font-bold text-slate-900 @error('total_amount') border-rose-400 @enderror">
+                            <p class="mt-1 text-[11px] text-slate-400">Nominal rupiah transaksi faktur pembelian.</p>
+                            @error('total_amount') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                         </div>
-                        <button type="button" id="add-item" class="btn-secondary !py-1.5 !px-3 !text-xs font-semibold">
-                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-                            </svg>
-                            <span>Tambah Baris</span>
-                        </button>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="payment_status" class="field-label !mb-0">Status Pembayaran Faktur</label>
+                                <span id="badge-payment_status" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">Cap Stempel Lunas</span>
+                            </div>
+                            <select id="payment_status" name="payment_status" class="field-input">
+                                @foreach (['belum_lunas' => 'Belum Lunas (Terutang)', 'lunas' => 'Lunas', 'n/a' => 'Bukan Tagihan (N/A)'] as $value => $label)
+                                    <option value="{{ $value }}" @selected(old('payment_status', $document->payment_status) === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
 
-                    <div id="items" class="space-y-2">
-                        @foreach ($rows as $index => $row)
-                            @include('documents._item-row', ['index' => $index, 'row' => $row])
-                        @endforeach
-                    </div>
-                    @error('items.*.item_name') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    @error('items.*.quantity') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    @error('items.*.unit_price') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                </fieldset>
+                    {{-- Invoice Items Breakdown Section --}}
+                    <fieldset class="pt-4 border-t border-slate-100">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <legend class="text-xs font-bold uppercase tracking-wider text-slate-700">Rincian Barang Faktur</legend>
+                                <p class="text-[11px] text-slate-500">Opsional: Catat barang individual untuk faktur pembelian</p>
+                            </div>
+                            <button type="button" id="add-item" class="btn-secondary !py-1.5 !px-3 !text-xs font-semibold">
+                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+                                </svg>
+                                <span>Tambah Baris</span>
+                            </button>
+                        </div>
+
+                        <div id="items" class="space-y-2">
+                            @foreach ($rows as $index => $row)
+                                @include('documents._item-row', ['index' => $index, 'row' => $row])
+                            @endforeach
+                        </div>
+                        @error('items.*.item_name') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                        @error('items.*.quantity') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                        @error('items.*.unit_price') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </fieldset>
+                </div>
 
                 {{-- Action Submit Footer --}}
                 <div class="flex items-center justify-between border-t border-slate-100 pt-6">
@@ -312,12 +364,136 @@
         const url = @json(route('documents.ocr', $document->id));
 
         const labels = {
-            entity_name: 'Supplier / Instansi',
-            document_number: 'Nomor Dokumen',
+            title: 'Judul Dokumen',
+            category_id: 'Kategori Dokumen',
+            entity_name: 'Nama Karyawan / Supplier',
+            document_number: 'Nomor Dokumen / Kontak',
             document_date: 'Tanggal Dokumen',
             total_amount: 'Total Nominal',
             payment_status: 'Status Pembayaran',
         };
+
+        const categorySelect = form.elements['category_id'];
+        const btnTypeCv = document.getElementById('btn-type-cv');
+        const btnTypeFaktur = document.getElementById('btn-type-faktur');
+        const banner = document.getElementById('form-context-banner');
+        const dueDateContainer = document.getElementById('due-date-container');
+        const fakturFinancialGroup = document.getElementById('faktur-financial-group');
+        const labelTitle = document.getElementById('label-title');
+        const labelEntity = document.getElementById('label-entity_name');
+        const labelDocNumber = document.getElementById('label-document_number');
+        const labelDocDate = document.getElementById('label-document_date');
+
+        function setCategoryBySlug(targetSlug) {
+            if (!categorySelect) return;
+            for (let i = 0; i < categorySelect.options.length; i++) {
+                const opt = categorySelect.options[i];
+                const slug = opt.getAttribute('data-slug') || '';
+                const text = opt.textContent.toLowerCase();
+                if (slug === targetSlug || (targetSlug === 'cv-karyawan' && text.includes('cv')) || (targetSlug === 'faktur' && text.includes('faktur'))) {
+                    categorySelect.selectedIndex = i;
+                    break;
+                }
+            }
+            syncCategoryUi();
+        }
+
+        if (btnTypeCv) {
+            btnTypeCv.addEventListener('click', () => setCategoryBySlug('cv-karyawan'));
+        }
+        if (btnTypeFaktur) {
+            btnTypeFaktur.addEventListener('click', () => setCategoryBySlug('faktur'));
+        }
+
+        function syncCategoryUi() {
+            if (!categorySelect) return;
+            const selectedOpt = categorySelect.options[categorySelect.selectedIndex];
+            const slug = selectedOpt ? selectedOpt.getAttribute('data-slug') : '';
+            const isCv = slug === 'cv-karyawan' || (selectedOpt && selectedOpt.textContent.toLowerCase().includes('cv'));
+
+            if (isCv) {
+                // Style tombol aktif CV
+                if (btnTypeCv) {
+                    btnTypeCv.className = 'type-btn relative flex items-center gap-3 rounded-2xl border-2 border-emerald-500 bg-emerald-50/50 p-4 text-left shadow-sm ring-2 ring-emerald-500/20';
+                }
+                if (btnTypeFaktur) {
+                    btnTypeFaktur.className = 'type-btn relative flex items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white p-4 text-left opacity-60 hover:opacity-100 hover:border-slate-300 transition-all';
+                }
+
+                // Banner CV
+                if (banner) {
+                    banner.className = 'rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-start gap-3 text-xs text-emerald-900';
+                    banner.innerHTML = `
+                        <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500 text-white font-bold text-xs">CV</div>
+                        <div>
+                            <p class="font-bold text-emerald-950">Formulir Khusus: Arsip CV Karyawan</p>
+                            <p class="mt-0.5 text-emerald-700">Diselaraskan untuk administrasi data pelamar kerja. Seluruh kolom keuangan dan tagihan dihilangkan.</p>
+                        </div>
+                    `;
+                }
+
+                // Sembunyikan bagian keuangan & tagihan
+                if (fakturFinancialGroup) fakturFinancialGroup.classList.add('hidden');
+                if (dueDateContainer) dueDateContainer.classList.add('hidden');
+
+                // Label & Placeholder khusus CV
+                if (labelTitle) labelTitle.innerHTML = 'Judul Berkas CV <span class="text-rose-500">*</span>';
+                if (labelEntity) labelEntity.textContent = 'Nama Lengkap Pelamar / Karyawan';
+                if (labelDocNumber) labelDocNumber.textContent = 'NIK / Nomor Kontak / WhatsApp';
+                if (labelDocDate) labelDocDate.textContent = 'Tanggal Berkas / Tanggal Lahir';
+
+                if (form.elements['title'] && !form.elements['title'].value) {
+                    form.elements['title'].placeholder = 'Contoh: CV - Ahmad Fauzi';
+                }
+                if (form.elements['entity_name']) form.elements['entity_name'].placeholder = 'Contoh: Ahmad Fauzi, S.Kom';
+                if (form.elements['document_number']) form.elements['document_number'].placeholder = 'Contoh: 081234567890 atau 320101...';
+
+                // Set field keuangan ke 0 / N/A
+                if (form.elements['total_amount']) form.elements['total_amount'].value = '0';
+                if (form.elements['payment_status']) form.elements['payment_status'].value = 'n/a';
+            } else {
+                // Style tombol aktif Faktur
+                if (btnTypeFaktur) {
+                    btnTypeFaktur.className = 'type-btn relative flex items-center gap-3 rounded-2xl border-2 border-blue-500 bg-blue-50/50 p-4 text-left shadow-sm ring-2 ring-blue-500/20';
+                }
+                if (btnTypeCv) {
+                    btnTypeCv.className = 'type-btn relative flex items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white p-4 text-left opacity-60 hover:opacity-100 hover:border-slate-300 transition-all';
+                }
+
+                // Banner Faktur
+                if (banner) {
+                    banner.className = 'rounded-2xl border border-blue-200 bg-blue-50/70 p-4 flex items-start gap-3 text-xs text-blue-900';
+                    banner.innerHTML = `
+                        <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-500 text-white font-bold text-xs">INV</div>
+                        <div>
+                            <p class="font-bold text-blue-950">Formulir Khusus: Arsip Faktur &amp; Transaksi</p>
+                            <p class="mt-0.5 text-blue-700">Mencatat nomor faktur, nama rekanan/supplier, nominal tagihan, dan rincian transaksi.</p>
+                        </div>
+                    `;
+                }
+
+                // Tampilkan bagian keuangan
+                if (fakturFinancialGroup) fakturFinancialGroup.classList.remove('hidden');
+                if (dueDateContainer) dueDateContainer.classList.remove('hidden');
+
+                // Label & Placeholder khusus Faktur
+                if (labelTitle) labelTitle.innerHTML = 'Judul Dokumen / Nama Faktur <span class="text-rose-500">*</span>';
+                if (labelEntity) labelEntity.textContent = 'Nama Perusahaan / Supplier / Toko';
+                if (labelDocNumber) labelDocNumber.textContent = 'Nomor Faktur / Invoice';
+                if (labelDocDate) labelDocDate.textContent = 'Tanggal Faktur';
+
+                if (form.elements['title'] && !form.elements['title'].value) {
+                    form.elements['title'].placeholder = 'Contoh: Faktur Pembelian Kertas & Tinta';
+                }
+                if (form.elements['entity_name']) form.elements['entity_name'].placeholder = 'Contoh: PT. Sinar Dunia Perkasa';
+                if (form.elements['document_number']) form.elements['document_number'].placeholder = 'Contoh: INV-2026/10/089';
+            }
+        }
+
+        if (categorySelect) {
+            categorySelect.addEventListener('change', syncCategoryUi);
+            syncCategoryUi();
+        }
 
         const dirty = new Set();
         Object.keys(labels).forEach((name) => {
@@ -343,6 +519,21 @@
 
         function applyFields(fields) {
             const filled = [];
+
+            // Jika OCR mendeteksi jenis kategori, aktifkan mode yang sesuai
+            if (fields.category_slug) {
+                setCategoryBySlug(fields.category_slug);
+                const badgeCv = document.getElementById('badge-detected-cv');
+                const badgeFaktur = document.getElementById('badge-detected-faktur');
+                if (fields.category_slug === 'cv-karyawan') {
+                    if (badgeCv) badgeCv.classList.remove('hidden');
+                    if (badgeFaktur) badgeFaktur.classList.add('hidden');
+                } else if (fields.category_slug === 'faktur') {
+                    if (badgeFaktur) badgeFaktur.classList.remove('hidden');
+                    if (badgeCv) badgeCv.classList.add('hidden');
+                }
+            }
+
             Object.keys(labels).forEach((name) => {
                 const value = fields[name];
                 const el = form.elements[name];
@@ -353,6 +544,8 @@
                 if (badge) badge.classList.remove('hidden');
                 filled.push(labels[name]);
             });
+
+            syncCategoryUi();
             return filled;
         }
 
