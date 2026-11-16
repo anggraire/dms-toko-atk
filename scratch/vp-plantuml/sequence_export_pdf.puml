@@ -1,0 +1,30 @@
+@startuml
+title Sequence Diagram - Export Laporan Rekapitulasi PDF
+
+actor "Pengguna\n(Pemilik/Admin)" as User
+boundary "Web Browser\n(UI)" as Browser
+control "ReportController" as ReportCtrl
+control "AuditLogger" as Logger
+entity "Barryvdh DomPDF" as DomPDF
+database "Database MySQL" as DB
+
+== 1. Melihat Laporan Rekapitulasi ==
+User -> Browser: Buka menu Laporan Rekapitulasi (Filter: tanggal/kategori/status)
+Browser -> ReportCtrl: GET /reports (+ query parameter)
+ReportCtrl -> DB: Document::with(['category', 'creator'])->where(...)->get()
+DB --> ReportCtrl: Koleksi data dokumen
+ReportCtrl --> Browser: Render view reports.index (Ringkasan total & tabel data)
+
+== 2. Ekspor Berkas PDF ==
+User -> Browser: Klik tombol "Export PDF"
+Browser -> ReportCtrl: GET /reports/export-pdf (+ query parameter)
+ReportCtrl -> DB: Document::with(['category', 'creator'])->where(...)->get()
+DB --> ReportCtrl: Koleksi data dokumen
+ReportCtrl -> Logger: log('export', null, 'Mengekspor laporan rekapitulasi PDF')
+Logger -> DB: AuditLog::create(...)
+ReportCtrl -> DomPDF: Pdf::loadView('reports.pdf', ['documents' => $documents, ...])
+DomPDF --> ReportCtrl: Objek binary PDF
+ReportCtrl --> Browser: Stream download binary file ('laporan-dokumen-YYYY-MM-DD.pdf')
+Browser --> User: Berkas PDF terunduh ke perangkat pengguna
+
+@enduml

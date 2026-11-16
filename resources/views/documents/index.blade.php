@@ -125,77 +125,99 @@
         </p>
     </div>
 
-    {{-- ── 1 Card per Berkas: Thumbnail + Keterangan Singkat ────────────── --}}
-    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        @foreach ($documents as $doc)
-            @php
-                $isPdf   = $doc->file_mime_type === 'application/pdf';
-                $isImage = str_starts_with($doc->file_mime_type ?? '', 'image/');
-                $isCv    = $doc->category?->slug === 'cv-karyawan';
-            @endphp
+    {{-- ── Tampilan Baris Dokumen (Optimasi Performa 1000+ Data) ────────── --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-card">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-slate-700">
+                <thead class="border-b border-slate-200/80 bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr>
+                        <th scope="col" class="py-3.5 pl-5 pr-3">Kategori</th>
+                        <th scope="col" class="px-3 py-3.5">Judul Dokumen</th>
+                        <th scope="col" class="px-3 py-3.5">Pelamar / Rekanan</th>
+                        <th scope="col" class="px-3 py-3.5">Nomor Berkas</th>
+                        <th scope="col" class="px-3 py-3.5">Tanggal</th>
+                        <th scope="col" class="py-3.5 pl-3 pr-5 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @foreach ($documents as $doc)
+                        @php
+                            $isPdf = $doc->file_mime_type === 'application/pdf';
+                            $isCv  = $doc->category?->slug === 'cv-karyawan';
+                        @endphp
+                        <tr class="hover:bg-slate-50/80 transition-colors group">
+                            {{-- Kategori --}}
+                            <td class="whitespace-nowrap py-3.5 pl-5 pr-3">
+                                <span class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold {{ $isCv ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200' : 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200' }}">
+                                    <span class="h-1.5 w-1.5 rounded-full {{ $isCv ? 'bg-emerald-500' : 'bg-blue-500' }}"></span>
+                                    {{ $isCv ? 'CV Karyawan' : 'Faktur' }}
+                                </span>
+                            </td>
 
-            <a href="{{ route('documents.show', $doc->id) }}"
-               class="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-card transition-all duration-200 hover:-translate-y-1 hover:shadow-elevated hover:border-slate-300">
+                            {{-- Judul & Format --}}
+                            <td class="px-3 py-3.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase shrink-0 {{ $isPdf ? 'bg-red-100 text-red-600' : 'bg-slate-100 text-slate-600' }}">
+                                        {{ $isPdf ? 'PDF' : 'IMG' }}
+                                    </span>
+                                    <a href="{{ route('documents.show', $doc->id) }}" class="font-bold text-slate-900 hover:text-brand-600 line-clamp-1 transition-colors" title="{{ $doc->title }}">
+                                        {{ $doc->title }}
+                                    </a>
+                                </div>
+                            </td>
 
-                {{-- Thumbnail Area --}}
-                <div class="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 flex items-center justify-center border-b border-slate-100">
-                    @if ($isImage)
-                        <img src="{{ route('documents.file', $doc->id) }}"
-                             alt="{{ $doc->title }}"
-                             loading="lazy"
-                             class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
-                    @elseif ($isPdf)
-                        <div class="flex h-full w-full flex-col items-center justify-center p-4 {{ $isCv ? 'bg-gradient-to-b from-emerald-50/60 to-white' : 'bg-gradient-to-b from-blue-50/60 to-white' }}">
-                            <div class="relative flex h-20 w-16 flex-col items-center justify-between rounded-lg bg-white p-2.5 shadow-md ring-1 ring-slate-300/70 transition-transform group-hover:scale-105">
-                                <div class="absolute right-0 top-0 h-0 w-0 border-b-[14px] border-l-[14px] border-b-transparent border-l-slate-200"></div>
-                                <svg class="h-8 w-8 {{ $isCv ? 'text-emerald-600' : 'text-blue-600' }}" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="{{ $isCv ? 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z' : 'M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z' }}"/>
-                                </svg>
-                                <span class="rounded bg-red-100 px-1.5 py-0.5 text-[9px] font-black text-red-600 ring-1 ring-red-200">PDF</span>
-                            </div>
-                        </div>
-                    @else
-                        <div class="flex flex-col items-center gap-2 text-slate-400">
-                            <svg class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/>
-                            </svg>
-                        </div>
-                    @endif
+                            {{-- Pelamar / Rekanan --}}
+                            <td class="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                                {{ $doc->entity_name ?? ($isCv ? 'Pelamar Kerja' : 'Penerbit Faktur') }}
+                            </td>
 
-                    {{-- Badge Kategori --}}
-                    <div class="absolute top-2.5 left-2.5">
-                        <span class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold shadow-sm {{ $isCv ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white' }}">
-                            {{ $isCv ? 'CV Karyawan' : 'Faktur' }}
-                        </span>
-                    </div>
-                </div>
+                            {{-- Nomor Berkas --}}
+                            <td class="whitespace-nowrap px-3 py-3.5 font-mono text-xs text-slate-500">
+                                {{ $doc->document_number ?? '-' }}
+                            </td>
 
-                {{-- Keterangan Singkat Berkas --}}
-                <div class="flex flex-1 flex-col p-4">
-                    {{-- Judul --}}
-                    <h4 class="line-clamp-1 text-sm font-bold text-slate-900 group-hover:text-brand-600 transition-colors" title="{{ $doc->title }}">
-                        {{ $doc->title }}
-                    </h4>
+                            {{-- Tanggal --}}
+                            <td class="whitespace-nowrap px-3 py-3.5 text-xs text-slate-500">
+                                {{ $doc->document_date ? $doc->document_date->format('d/m/Y') : $doc->created_at->format('d/m/Y') }}
+                            </td>
 
-                    {{-- Nama Entitas / Pelamar / Supplier --}}
-                    @if ($doc->entity_name)
-                        <p class="mt-1 line-clamp-1 text-xs text-slate-500">
-                            {{ $doc->entity_name }}
-                        </p>
-                    @else
-                        <p class="mt-1 line-clamp-1 text-xs text-slate-400">
-                            {{ $isCv ? 'Data Pelamar' : 'Faktur Toko' }}
-                        </p>
-                    @endif
+                            {{-- Aksi --}}
+                            <td class="whitespace-nowrap py-3.5 pl-3 pr-5 text-right">
+                                <div class="flex items-center justify-end gap-1.5">
+                                    <a href="{{ route('documents.show', $doc->id) }}"
+                                       class="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-brand-600 hover:text-white transition-colors">
+                                        <span>Buka</span>
+                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/>
+                                        </svg>
+                                    </a>
+                                    @if(auth()->user()->isPemilik())
+                                        <a href="{{ route('documents.edit', $doc->id) }}"
+                                           class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors" title="Edit Dokumen">
+                                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/>
+                                            </svg>
+                                        </a>
 
-                    {{-- Nomor & Tanggal Berkas --}}
-                    <div class="mt-3 flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-100 pt-2.5">
-                        <span class="font-mono truncate">{{ $doc->document_number ?? '-' }}</span>
-                        <span class="shrink-0">{{ $doc->document_date ? $doc->document_date->format('d/m/Y') : $doc->created_at->format('d/m/Y') }}</span>
-                    </div>
-                </div>
-            </a>
-        @endforeach
+                                        <form method="POST" action="{{ route('documents.destroy', $doc->id) }}" class="inline"
+                                              onsubmit="return confirm('Apakah Anda yakin ingin menghapus dokumen &quot;{{ addslashes($doc->title) }}&quot; secara permanen?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                    class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors" title="Hapus Dokumen">
+                                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+                                                </svg>
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
     </div>
 
     {{-- Pagination --}}

@@ -7,10 +7,7 @@ use Illuminate\Support\Facades\Auth;
 
 class AuditLogger
 {
-    /**
-     * Catat aktivitas pengguna.
-     * Aksi yang dipakai: login, logout, upload, verify, save, edit, delete, export.
-     */
+  
     public static function log(
         string $action,
         ?int $documentId = null,

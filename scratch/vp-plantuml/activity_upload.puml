@@ -1,0 +1,53 @@
+@startuml
+title Activity Diagram - Upload & Verifikasi Dokumen
+
+start
+
+:Pengguna membuka halaman Upload Dokumen;
+:Pilih atau Drag-and-Drop satu / banyak berkas;
+
+if (Berkas dipilih?) then (ya)
+  :Submit form upload;
+  :Sistem simpan berkas fisik ke Private Storage;
+  :Sistem deteksi jenis kategori dari nama file;
+  :Sistem simpan rekaman Dokumen dengan status DRAFT;
+  :AuditLogger mencatat aksi 'upload';
+  :Redirect ke halaman Form Verifikasi Draft;
+  
+  if (Jalankan OCR Otomatis?) then (ya)
+    :Sistem memanggil OcrEngineService;
+    if (OCR Berhasil diekstrak?) then (ya)
+      :Form verifikasi terisi otomatis dari hasil OCR;
+      :AuditLogger mencatat aksi 'ocr';
+    else (gagal / file gambar buram)
+      :Tampilkan notifikasi, form diisi manual;
+    endif
+  else (tidak)
+    :Pengguna memilih isi manual;
+  endif
+  
+  :Pengguna melengkapi / memeriksa data & rincian item;
+  :Submit form verifikasi;
+  
+  if (Validasi data lolos?) then (ya)
+    :Status dokumen diperbarui menjadi TERSIMPAN;
+    :Simpan rincian barang (DocumentItem);
+    :AuditLogger mencatat aksi 'save';
+    
+    if (Masih ada antrean berkas draft lain?) then (ya)
+      :Arahkan ke verifikasi berkas draft berikutnya;
+    else (tidak)
+      :Redirect ke halaman Detail Dokumen;
+      stop
+    endif
+  else (tidak lolos)
+    :Tampilkan pesan error validasi;
+    detach
+  endif
+
+else (tidak ada berkas)
+  :Tampilkan pesan peringatan;
+  stop
+endif
+
+@enduml

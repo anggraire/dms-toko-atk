@@ -25,6 +25,9 @@
             </p>
         </div>
         <div class="flex items-center gap-2">
+            @if (($pendingDraftsCount ?? 1) > 1)
+                <span class="badge-brand font-bold !text-xs">Antrean: 1 dari {{ $pendingDraftsCount }} Berkas Draft</span>
+            @endif
             <span class="badge-amber">Status: DRAFT</span>
         </div>
     </div>
@@ -83,32 +86,68 @@
                         </span>
                         <h2 class="text-sm font-bold text-slate-900">Dokumen Asli</h2>
                     </div>
-                    <a href="{{ $fileUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 hover:underline">
-                        <span>Buka Layar Penuh</span>
-                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
-                        </svg>
-                    </a>
+                    <div class="flex items-center gap-2">
+                        @if ($isImage)
+                            <button type="button" id="btn-open-lightbox" class="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-xs font-bold text-brand-700 hover:bg-brand-100 transition-colors" title="Buka pratinjau resolusi tinggi layar penuh">
+                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/>
+                                </svg>
+                                <span>Mode HD</span>
+                            </button>
+                        @endif
+                        <a href="{{ $fileUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 hover:underline">
+                            <span>Tab Baru</span>
+                            <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
+                            </svg>
+                        </a>
+                    </div>
                 </div>
 
-                <div class="relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-950 flex items-center justify-center min-h-[380px] max-h-[65vh]">
+                {{-- Toolbar Zoom & Ketajaman (Khusus Gambar) --}}
+                @if ($isImage)
+                    <div class="mb-2.5 flex items-center justify-between rounded-xl bg-slate-100/90 px-3 py-1.5 text-xs text-slate-700">
+                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                            <span>Skala:</span>
+                            <span id="zoom-level-text" class="font-mono font-bold text-slate-900">100%</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button type="button" id="btn-zoom-out" class="rounded-lg p-1 text-slate-600 hover:bg-white hover:text-slate-900 transition-colors" title="Perkecil (-)">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12h-15"/>
+                                </svg>
+                            </button>
+                            <button type="button" id="btn-zoom-reset" class="rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-white hover:text-slate-900 transition-colors" title="Kembalikan ke Ukuran Penuh">
+                                Fit
+                            </button>
+                            <button type="button" id="btn-zoom-in" class="rounded-lg p-1 text-slate-600 hover:bg-white hover:text-slate-900 transition-colors" title="Perbesar Teks (+)">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+                                </svg>
+                            </button>
+                            <span class="mx-1 h-3.5 w-px bg-slate-300"></span>
+                            <button type="button" id="btn-rotate" class="rounded-lg p-1 text-slate-600 hover:bg-white hover:text-slate-900 transition-colors" title="Putar 90 Derajat">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                @endif
+
+                {{-- Interactive Image Viewport --}}
+                <div id="image-viewport" class="relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-950 flex items-center justify-center min-h-[400px] max-h-[68vh] select-none">
                     @if ($isImage)
-                        <img src="{{ $fileUrl }}" alt="Dokumen yang diunggah" class="max-h-[65vh] w-full object-contain">
+                        <img id="viewer-img" src="{{ $fileUrl }}" alt="Dokumen yang diunggah"
+                             class="max-h-[68vh] w-auto max-w-full object-contain will-change-transform">
+
+                        <div class="pointer-events-none absolute bottom-2 right-2 rounded-md bg-black/60 px-2.5 py-1 text-[10px] text-white/90 backdrop-blur-sm">
+                            💡 Scroll untuk Zoom &bull; Drag untuk Geser
+                        </div>
                     @else
-                        <iframe src="{{ $fileUrl }}" title="Dokumen PDF" class="h-[65vh] w-full"></iframe>
+                        <iframe src="{{ $fileUrl }}" title="Dokumen PDF" class="h-[68vh] w-full"></iframe>
                     @endif
                 </div>
-
-                {{-- Collapsible Raw OCR Output Text --}}
-                <details id="ocr-details" class="mt-4 {{ $document->ocr_text ? '' : 'hidden' }} rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
-                    <summary class="cursor-pointer text-xs font-bold text-slate-700 select-none flex items-center justify-between">
-                        <span>Lihat Hasil Teks OCR Mentah</span>
-                        <span class="text-[10px] text-slate-400 font-normal">Klik untuk buka/tutup</span>
-                    </summary>
-                    <div class="mt-2.5 relative">
-                        <pre id="ocr-text" class="max-h-52 overflow-auto font-mono text-[11px] leading-relaxed text-slate-700 whitespace-pre-wrap rounded-lg bg-white p-3 border border-slate-200/80">{{ $document->ocr_text }}</pre>
-                    </div>
-                </details>
             </div>
         </section>
 
@@ -212,23 +251,58 @@
 
                     <div>
                         <div class="flex items-center justify-between mb-1.5">
-                            <label for="document_number" id="label-document_number" class="field-label !mb-0">NIK / Nomor Kontak / WhatsApp</label>
+                            <label for="document_number" id="label-document_number" class="field-label !mb-0">Nomor Berkas / NIK</label>
                             <span id="badge-document_number" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
                         </div>
                         <input id="document_number" name="document_number" type="text" value="{{ old('document_number', $document->document_number) }}"
-                               placeholder="Contoh: 08123456789 atau 320101..."
+                               placeholder="Contoh: CV-000123 atau NIK 16 digit (opsional)"
                                class="field-input font-mono @error('document_number') border-rose-400 @enderror">
+                        <p id="hint-document_number" class="mt-1 text-[11px] text-slate-400">Kosongkan untuk membuat nomor arsip otomatis (unik)</p>
                         @error('document_number') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                     </div>
 
                     <div>
                         <div class="flex items-center justify-between mb-1.5">
-                            <label for="document_date" id="label-document_date" class="field-label !mb-0">Tanggal Dokumen / Lahir</label>
+                            <label for="document_date" id="label-document_date" class="field-label !mb-0">Tanggal Berkas Dibuat</label>
                             <span id="badge-document_date" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
                         </div>
                         <input id="document_date" name="document_date" type="date" value="{{ $dateValue('document_date') }}"
                                class="field-input @error('document_date') border-rose-400 @enderror">
                         @error('document_date') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+
+                    {{-- Form Tambahan Khusus CV: Nomor HP, Email & Alamat --}}
+                    <div id="cv-phone-container">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="phone_number" class="field-label !mb-0">No. HP / WhatsApp Pelamar</label>
+                            <span id="badge-phone_number" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
+                        </div>
+                        <input id="phone_number" name="phone_number" type="text" value="{{ old('phone_number', $document->phone_number) }}"
+                               placeholder="Contoh: 081234567890"
+                               class="field-input font-mono @error('phone_number') border-rose-400 @enderror">
+                        @error('phone_number') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div id="cv-email-container">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="email" class="field-label !mb-0">Alamat Email Pelamar</label>
+                            <span id="badge-email" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
+                        </div>
+                        <input id="email" name="email" type="email" value="{{ old('email', $document->email) }}"
+                               placeholder="Contoh: ahmad.fauzi@email.com"
+                               class="field-input @error('email') border-rose-400 @enderror">
+                        @error('email') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div id="cv-address-container" class="sm:col-span-2">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="address" class="field-label !mb-0">Alamat Tempat Tinggal Pelamar</label>
+                            <span id="badge-address" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
+                        </div>
+                        <textarea id="address" name="address" rows="2"
+                                  placeholder="Contoh: Jl. Merdeka No. 45, RT 02 / RW 05, Kel. Sukamaju, Kota Kediri"
+                                  class="field-input @error('address') border-rose-400 @enderror">{{ old('address', $document->address) }}</textarea>
+                        @error('address') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                     </div>
 
                     {{-- Jatuh Tempo (HANYA MUNCUL DI FAKTUR) --}}
@@ -255,31 +329,18 @@
                      BAGIAN FINANSIAL (HANYA AKTIF SAAT FAKTUR DIPILIH)
                 ═══════════════════════════════════════════════════════ --}}
                 <div id="faktur-financial-group" class="space-y-6 pt-2 border-t border-slate-100">
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div>
-                            <div class="flex items-center justify-between mb-1.5">
-                                <label for="total_amount" class="field-label !mb-0">Total Nilai Faktur (Rp)</label>
-                                <span id="badge-total_amount" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
-                            </div>
-                            <input id="total_amount" name="total_amount" type="number" min="0" step="any" 
-                                   value="{{ old('total_amount', $document->total_amount > 0 ? (float) $document->total_amount : '') }}"
-                                   placeholder="0"
-                                   class="field-input font-mono font-bold text-slate-900 @error('total_amount') border-rose-400 @enderror">
-                            <p class="mt-1 text-[11px] text-slate-400">Nominal rupiah transaksi faktur pembelian.</p>
-                            @error('total_amount') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    <input type="hidden" id="payment_status" name="payment_status" value="{{ old('payment_status', $document->payment_status ?? 'n/a') }}">
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="total_amount" class="field-label !mb-0">Total Nilai Faktur (Rp)</label>
+                            <span id="badge-total_amount" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
                         </div>
-
-                        <div>
-                            <div class="flex items-center justify-between mb-1.5">
-                                <label for="payment_status" class="field-label !mb-0">Status Pembayaran Faktur</label>
-                                <span id="badge-payment_status" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">Cap Stempel Lunas</span>
-                            </div>
-                            <select id="payment_status" name="payment_status" class="field-input">
-                                @foreach (['belum_lunas' => 'Belum Lunas (Terutang)', 'lunas' => 'Lunas', 'n/a' => 'Bukan Tagihan (N/A)'] as $value => $label)
-                                    <option value="{{ $value }}" @selected(old('payment_status', $document->payment_status) === $value)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </div>
+                        <input id="total_amount" name="total_amount" type="number" min="0" step="any" 
+                               value="{{ old('total_amount', $document->total_amount > 0 ? (float) $document->total_amount : '') }}"
+                               placeholder="0"
+                               class="field-input font-mono font-bold text-slate-900 @error('total_amount') border-rose-400 @enderror">
+                        <p class="mt-1 text-[11px] text-slate-400">Nominal rupiah transaksi faktur pembelian.</p>
+                        @error('total_amount') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                     </div>
 
                     {{-- Invoice Items Breakdown Section --}}
@@ -346,6 +407,271 @@
             if (button) button.closest('[data-item-row]').remove();
         });
     })();
+
+    // ─── Image Viewer: Canvas Sharpen + Zoom/Pan yang stabil ──────────────────────
+    (function () {
+        const viewport  = document.getElementById('image-viewport');
+        const img       = document.getElementById('viewer-img');
+        const canvas    = document.getElementById('viewer-canvas');
+        const badge     = document.getElementById('enhance-badge');
+        const zoomText  = document.getElementById('zoom-level-text');
+
+        if (!viewport || !img) return;
+
+        // ── State ──────────────────────────────────────────────────────────────
+        let sc       = 1;      // current scale
+        let tx       = 0;      // pan X (screen pixels, NOT scaled)
+        let ty       = 0;      // pan Y (screen pixels, NOT scaled)
+        let rot      = 0;      // rotation degrees
+        let dragging = false;
+        let dragX    = 0;
+        let dragY    = 0;
+
+        // Elemen aktif: canvas jika tersedia, fallback ke img
+        const el = () => (canvas && canvas.style.display !== 'none') ? canvas : img;
+
+        // ── Transform: urutan BENAR → translate dulu (screen-space), lalu scale ──
+        function commit() {
+            el().style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(${sc})`;
+            if (zoomText) zoomText.textContent = Math.round(sc * 100) + '%';
+        }
+
+        function reset() { sc = 1; tx = 0; ty = 0; rot = 0; commit(); }
+
+        // ── Zoom menuju titik kursor (cursor-centered zoom) ───────────────────
+        function zoomTo(newSc, cursorClientX, cursorClientY) {
+            newSc = Math.min(10, Math.max(0.2, newSc));
+
+            // Titik kursor relatif terhadap tengah viewport
+            const vr   = viewport.getBoundingClientRect();
+            const cx   = cursorClientX - vr.left - vr.width  / 2;
+            const cy   = cursorClientY - vr.top  - vr.height / 2;
+
+            // Sesuaikan pan agar titik di bawah kursor tidak bergerak
+            tx = cx + (tx - cx) * (newSc / sc);
+            ty = cy + (ty - cy) * (newSc / sc);
+            sc = newSc;
+            commit();
+        }
+
+        // ── Tombol toolbar ────────────────────────────────────────────────────
+        document.getElementById('btn-zoom-in')   ?.addEventListener('click', () => zoomTo(sc * 1.3));
+        document.getElementById('btn-zoom-out')  ?.addEventListener('click', () => zoomTo(sc / 1.3));
+        document.getElementById('btn-zoom-reset')?.addEventListener('click', reset);
+        document.getElementById('btn-rotate')    ?.addEventListener('click', () => { rot = (rot + 90) % 360; commit(); });
+
+        document.getElementById('btn-open-lightbox')?.addEventListener('click', () => {
+            const src = el().tagName === 'CANVAS' ? el().toDataURL('image/png') : el().src;
+            const w = window.open('', '_blank', 'width=1280,height=960,scrollbars=yes');
+            w?.document.write(`<html><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh"><img src="${src}" style="max-width:100%;height:auto;" title="Klik kanan → Simpan gambar"></body></html>`);
+        });
+
+        // ── Scroll wheel zoom (cursor-centered) ───────────────────────────────
+        viewport.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.15 : 0.87;
+            zoomTo(sc * factor, e.clientX, e.clientY);
+        }, { passive: false });
+
+        // ── Drag Pan (screen-space delta — tidak perlu dibagi scale) ──────────
+        viewport.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            dragging = true;
+            dragX = e.clientX;
+            dragY = e.clientY;
+            viewport.style.cursor = 'grabbing';
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!dragging) return;
+            tx += e.clientX - dragX;   // delta langsung dalam screen pixels
+            ty += e.clientY - dragY;
+            dragX = e.clientX;
+            dragY = e.clientY;
+            el().style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(${sc})`;
+        });
+
+        window.addEventListener('mouseup', () => {
+            dragging = false;
+            viewport.style.cursor = '';
+        });
+
+        // ── Touch pinch-to-zoom & drag (mobile) ───────────────────────────────
+        let lastTouchDist = null;
+        let lastTouchMidX = null;
+        let lastTouchMidY = null;
+
+        viewport.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                dragging = true;
+                dragX = e.touches[0].clientX;
+                dragY = e.touches[0].clientY;
+            }
+            if (e.touches.length === 2) {
+                dragging = false;
+                const dx = e.touches[1].clientX - e.touches[0].clientX;
+                const dy = e.touches[1].clientY - e.touches[0].clientY;
+                lastTouchDist = Math.hypot(dx, dy);
+                lastTouchMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                lastTouchMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+            }
+        }, { passive: true });
+
+        viewport.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (e.touches.length === 1 && dragging) {
+                tx += e.touches[0].clientX - dragX;
+                ty += e.touches[0].clientY - dragY;
+                dragX = e.touches[0].clientX;
+                dragY = e.touches[0].clientY;
+                el().style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(${sc})`;
+            }
+            if (e.touches.length === 2 && lastTouchDist !== null) {
+                const dx   = e.touches[1].clientX - e.touches[0].clientX;
+                const dy   = e.touches[1].clientY - e.touches[0].clientY;
+                const dist = Math.hypot(dx, dy);
+                const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                zoomTo(sc * (dist / lastTouchDist), midX, midY);
+                lastTouchDist = dist;
+                lastTouchMidX = midX;
+                lastTouchMidY = midY;
+            }
+        }, { passive: false });
+
+        viewport.addEventListener('touchend', () => {
+            dragging = false;
+            lastTouchDist = null;
+        }, { passive: true });
+
+        // ── Canvas Hi-DPI Render: gambar diperbesar sesuai ukuran tampilan nyata ──
+        // Strategi: ukur viewport display size → render canvas di ukuran itu × DPR
+        // Hasilnya: 1 piksel canvas = 1 piksel fisik layar → tidak ada blur resize
+        function sharpenKernel(ctx, w, h) {
+            try {
+                const src = ctx.getImageData(0, 0, w, h);
+                const dst = ctx.createImageData(w, h);
+                const s = src.data, d = dst.data;
+                // Unsharp mask 3×3: edge-enhance tanpa noise berlebihan
+                const k = [0, -1, 0, -1, 5, -1, 0, -1, 0];
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        let r = 0, g = 0, b = 0;
+                        for (let ky = 0; ky < 3; ky++) {
+                            for (let kx = 0; kx < 3; kx++) {
+                                const px = Math.min(Math.max(x + kx - 1, 0), w - 1);
+                                const py = Math.min(Math.max(y + ky - 1, 0), h - 1);
+                                const i  = (py * w + px) * 4;
+                                const kv = k[ky * 3 + kx];
+                                r += s[i] * kv; g += s[i+1] * kv; b += s[i+2] * kv;
+                            }
+                        }
+                        const oi = (y * w + x) * 4;
+                        d[oi]   = Math.min(255, Math.max(0, r));
+                        d[oi+1] = Math.min(255, Math.max(0, g));
+                        d[oi+2] = Math.min(255, Math.max(0, b));
+                        d[oi+3] = s[oi+3];
+                    }
+                }
+                ctx.putImageData(dst, 0, 0);
+            } catch (_) { /* CORS / tainted canvas — skip */ }
+        }
+
+        function renderHiDpi(natW, natH) {
+            if (!canvas || !natW || !natH) return;
+
+            // ① Ukuran display aktual elemen img di layar (CSS pixels)
+            //    Gunakan img karena masih display:block sebelum diganti canvas
+            const dispW = img.offsetWidth  || img.clientWidth  || natW;
+            const dispH = img.offsetHeight || img.clientHeight || natH;
+
+            // ② Device Pixel Ratio: 1 pada layar biasa, 2 pada Retina/4K, dst.
+            const dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+            // ③ Ukuran canvas fisik = tampilan × DPR, capped di 4096 agar tidak OOM
+            const physW = Math.min(Math.round(dispW * dpr), 4096);
+            const physH = Math.min(Math.round(dispH * dpr), 4096);
+
+            // ④ Skala: hitung ratio agar gambar asli mengisi canvas fisik
+            //    gunakan 'contain' (tidak crop) — sama seperti object-contain
+            const ratioW = physW / natW;
+            const ratioH = physH / natH;
+            const ratio  = Math.min(ratioW, ratioH);         // contain
+            const drawW  = Math.round(natW * ratio);
+            const drawH  = Math.round(natH * ratio);
+            const offX   = Math.round((physW - drawW) / 2);
+            const offY   = Math.round((physH - drawH) / 2);
+
+            // ⑤ Upscale progresif 2x agar tidak langsung dari resolusi rendah ke besar
+            //    (direct bilinear dari 400→1200+ menghasilkan blur, stepwise lebih tajam)
+            let stepCanvas = document.createElement('canvas');
+            stepCanvas.width  = natW;
+            stepCanvas.height = natH;
+            const sc0 = stepCanvas.getContext('2d');
+            sc0.imageSmoothingEnabled = true;
+            sc0.imageSmoothingQuality = 'high';
+            sc0.drawImage(img, 0, 0, natW, natH);
+
+            let curW = natW, curH = natH;
+            const targetW = drawW, targetH = drawH;
+            while (curW < targetW * 0.6 || curH < targetH * 0.6) {
+                const nW = Math.min(curW * 2, targetW);
+                const nH = Math.min(curH * 2, targetH);
+                const stepC = document.createElement('canvas');
+                stepC.width = nW; stepC.height = nH;
+                const sCtx = stepC.getContext('2d');
+                sCtx.imageSmoothingEnabled = true;
+                sCtx.imageSmoothingQuality = 'high';
+                sCtx.drawImage(stepCanvas, 0, 0, nW, nH);
+                stepCanvas = stepC; curW = nW; curH = nH;
+            }
+
+            // ⑥ Render ke canvas utama dengan background hitam (sama seperti viewport bg)
+            canvas.width  = physW;
+            canvas.height = physH;
+            // CSS size = tampilan logical (bukan fisik) → browser tidak perlu scale lagi
+            canvas.style.width  = dispW + 'px';
+            canvas.style.height = dispH + 'px';
+
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.fillStyle = '#030712'; // slate-950 sama dengan bg viewport
+            ctx.fillRect(0, 0, physW, physH);
+            ctx.drawImage(stepCanvas, offX, offY, drawW, drawH);
+
+            // ⑦ Sharpen hanya jika gambar asli kecil (upscaling agresif → perlu tajam)
+            if (natW < 900 || natH < 900) {
+                sharpenKernel(ctx, physW, physH);
+            }
+
+            // ⑧ Ganti img dengan canvas (class identik agar transform/pan tetap jalan)
+            canvas.className = img.className;
+            // Override width/height CSS yang tadi di-set oleh step ⑥
+            canvas.style.width  = dispW + 'px';
+            canvas.style.height = dispH + 'px';
+            canvas.style.maxHeight = '';  // lepas max-h dari className supaya tidak conflik
+            img.style.display = 'none';
+            canvas.style.display = 'block';
+            if (badge) badge.classList.remove('hidden');
+        }
+
+        function enhance(natW, natH) {
+            // Tunggu sampai img ter-render di DOM agar offsetWidth valid
+            if (img.offsetWidth === 0) {
+                // Belum di-layout — coba lagi setelah paint
+                requestAnimationFrame(() => enhance(natW, natH));
+                return;
+            }
+            renderHiDpi(natW, natH);
+        }
+
+        if (img.complete && img.naturalWidth > 0) {
+            enhance(img.naturalWidth, img.naturalHeight);
+        } else {
+            img.addEventListener('load', () => enhance(img.naturalWidth, img.naturalHeight));
+        }
+    })();
 </script>
 @endpush
 
@@ -358,8 +684,6 @@
         const statusEl = document.getElementById('ocr-status');
         const badgeStatus = document.getElementById('ocr-badge-status');
         const warningsEl = document.getElementById('ocr-warnings');
-        const details = document.getElementById('ocr-details');
-        const textEl = document.getElementById('ocr-text');
         const token = form.querySelector('input[name="_token"]').value;
         const url = @json(route('documents.ocr', $document->id));
 
@@ -367,10 +691,12 @@
             title: 'Judul Dokumen',
             category_id: 'Kategori Dokumen',
             entity_name: 'Nama Karyawan / Supplier',
-            document_number: 'Nomor Dokumen / Kontak',
+            phone_number: 'No. HP Pelamar',
+            email: 'Email Pelamar',
+            address: 'Alamat Pelamar',
+            document_number: 'Nomor Dokumen / Berkas',
             document_date: 'Tanggal Dokumen',
             total_amount: 'Total Nominal',
-            payment_status: 'Status Pembayaran',
         };
 
         const categorySelect = form.elements['category_id'];
@@ -378,6 +704,9 @@
         const btnTypeFaktur = document.getElementById('btn-type-faktur');
         const banner = document.getElementById('form-context-banner');
         const dueDateContainer = document.getElementById('due-date-container');
+        const cvPhoneContainer = document.getElementById('cv-phone-container');
+        const cvEmailContainer = document.getElementById('cv-email-container');
+        const cvAddressContainer = document.getElementById('cv-address-container');
         const fakturFinancialGroup = document.getElementById('faktur-financial-group');
         const labelTitle = document.getElementById('label-title');
         const labelEntity = document.getElementById('label-entity_name');
@@ -432,21 +761,24 @@
                     `;
                 }
 
-                // Sembunyikan bagian keuangan & tagihan
+                // Sembunyikan bagian keuangan & tagihan, tampilkan kontak/alamat CV
                 if (fakturFinancialGroup) fakturFinancialGroup.classList.add('hidden');
                 if (dueDateContainer) dueDateContainer.classList.add('hidden');
+                if (cvPhoneContainer) cvPhoneContainer.classList.remove('hidden');
+                if (cvEmailContainer) cvEmailContainer.classList.remove('hidden');
+                if (cvAddressContainer) cvAddressContainer.classList.remove('hidden');
 
                 // Label & Placeholder khusus CV
                 if (labelTitle) labelTitle.innerHTML = 'Judul Berkas CV <span class="text-rose-500">*</span>';
                 if (labelEntity) labelEntity.textContent = 'Nama Lengkap Pelamar / Karyawan';
-                if (labelDocNumber) labelDocNumber.textContent = 'NIK / Nomor Kontak / WhatsApp';
-                if (labelDocDate) labelDocDate.textContent = 'Tanggal Berkas / Tanggal Lahir';
+                if (labelDocNumber) labelDocNumber.textContent = 'Nomor Berkas CV / NIK (Opsional)';
+                if (labelDocDate) labelDocDate.textContent = 'Tanggal Berkas Dibuat';
 
                 if (form.elements['title'] && !form.elements['title'].value) {
                     form.elements['title'].placeholder = 'Contoh: CV - Ahmad Fauzi';
                 }
                 if (form.elements['entity_name']) form.elements['entity_name'].placeholder = 'Contoh: Ahmad Fauzi, S.Kom';
-                if (form.elements['document_number']) form.elements['document_number'].placeholder = 'Contoh: 081234567890 atau 320101...';
+                if (form.elements['document_number']) form.elements['document_number'].placeholder = 'Kosongkan untuk otomatis (misal: CV-{{ sprintf("%06d", $document->id) }})';
 
                 // Set field keuangan ke 0 / N/A
                 if (form.elements['total_amount']) form.elements['total_amount'].value = '0';
@@ -472,9 +804,12 @@
                     `;
                 }
 
-                // Tampilkan bagian keuangan
+                // Tampilkan bagian keuangan, sembunyikan kontak khusus CV
                 if (fakturFinancialGroup) fakturFinancialGroup.classList.remove('hidden');
                 if (dueDateContainer) dueDateContainer.classList.remove('hidden');
+                if (cvPhoneContainer) cvPhoneContainer.classList.add('hidden');
+                if (cvEmailContainer) cvEmailContainer.classList.add('hidden');
+                if (cvAddressContainer) cvAddressContainer.classList.add('hidden');
 
                 // Label & Placeholder khusus Faktur
                 if (labelTitle) labelTitle.innerHTML = 'Judul Dokumen / Nama Faktur <span class="text-rose-500">*</span>';
@@ -571,8 +906,6 @@
                 }
 
                 const filled = applyFields(data.fields || {});
-                textEl.textContent = data.text || '';
-                details.classList.toggle('hidden', !data.text);
                 showWarnings(data.warnings || []);
 
                 badgeStatus.textContent = 'Selesai';

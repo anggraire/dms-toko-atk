@@ -1,0 +1,46 @@
+@startuml
+title Activity Diagram - Kelola Master Kategori
+
+start
+
+:Buka halaman Master Kategori;
+
+switch (Pilih Operasi Kategori?)
+case ( Tambah Baru )
+  :Input Nama & Deskripsi Kategori;
+  :Submit Form;
+  if (Nama Kategori Unik?) then (ya)
+    :Simpan Kategori baru (Generate slug otomatis);
+    :AuditLogger mencatat aksi 'save';
+  else (tidak)
+    :Tampilkan pesan 'Nama kategori sudah ada';
+    detach
+  endif
+
+case ( Edit Kategori )
+  :Pilih kategori yang akan diubah;
+  :Ubah nama atau deskripsi;
+  :Submit Form;
+  if (Validasi sukses?) then (ya)
+    :Update data kategori;
+    :AuditLogger mencatat aksi 'edit';
+  else (tidak)
+    :Tampilkan pesan error validasi;
+    detach
+  endif
+
+case ( Hapus Kategori )
+  :Klik tombol hapus pada baris kategori;
+  if (Kategori masih digunakan oleh Dokumen?) then (ya)
+    :Tampilkan pesan error: Kategori tidak bisa dihapus;
+    stop
+  else (tidak ada relasi)
+    :Hapus data kategori dari database;
+    :AuditLogger mencatat aksi 'delete';
+  endif
+endswitch
+
+:Tampilkan notifikasi sukses;
+stop
+
+@enduml

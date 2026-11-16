@@ -106,9 +106,11 @@
                     </div>
 
                     <div>
-                        <label for="document_number" id="label-document_number" class="field-label">Nomor Dokumen / NIK / Kontak</label>
+                        <label for="document_number" id="label-document_number" class="field-label">Nomor Berkas / NIK</label>
                         <input id="document_number" name="document_number" type="text" value="{{ old('document_number', $document->document_number) }}"
+                               placeholder="Contoh: CV-{{ sprintf('%06d', $document->id) }} atau NIK"
                                class="field-input font-mono @error('document_number') border-rose-400 @enderror">
+                        <p class="mt-1 text-[11px] text-slate-400">Kosongkan untuk nomor otomatis unik berbasis ID berkas</p>
                         @error('document_number') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                     </div>
 
@@ -120,10 +122,35 @@
                     </div>
 
                     <div>
-                        <label for="document_date" id="label-document_date" class="field-label">Tanggal Dokumen</label>
+                        <label for="document_date" id="label-document_date" class="field-label">Tanggal Berkas Dibuat</label>
                         <input id="document_date" name="document_date" type="date" value="{{ $dateValue('document_date') }}"
                                class="field-input @error('document_date') border-rose-400 @enderror">
                         @error('document_date') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+
+                    {{-- Form Tambahan Khusus CV: Nomor HP, Email & Alamat --}}
+                    <div id="cv-phone-container">
+                        <label for="phone_number" class="field-label">No. HP / WhatsApp Pelamar</label>
+                        <input id="phone_number" name="phone_number" type="text" value="{{ old('phone_number', $document->phone_number) }}"
+                               placeholder="Contoh: 081234567890"
+                               class="field-input font-mono @error('phone_number') border-rose-400 @enderror">
+                        @error('phone_number') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div id="cv-email-container">
+                        <label for="email" class="field-label">Alamat Email Pelamar</label>
+                        <input id="email" name="email" type="email" value="{{ old('email', $document->email) }}"
+                               placeholder="Contoh: ahmad.fauzi@email.com"
+                               class="field-input @error('email') border-rose-400 @enderror">
+                        @error('email') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div id="cv-address-container" class="sm:col-span-2">
+                        <label for="address" class="field-label">Alamat Tempat Tinggal Pelamar</label>
+                        <textarea id="address" name="address" rows="2"
+                                  placeholder="Contoh: Jl. Merdeka No. 45, RT 02 / RW 05, Kel. Sukamaju, Kota Kediri"
+                                  class="field-input @error('address') border-rose-400 @enderror">{{ old('address', $document->address) }}</textarea>
+                        @error('address') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                     </div>
 
                     <div id="due-date-container">
@@ -135,7 +162,8 @@
                 </div>
 
                 {{-- Bagian Finansial (Hanya untuk Faktur) --}}
-                <div id="financial-group" class="grid gap-4 sm:grid-cols-2 pt-2 border-t border-slate-100">
+                <div id="financial-group" class="pt-2 border-t border-slate-100">
+                    <input type="hidden" id="payment_status" name="payment_status" value="{{ old('payment_status', $document->payment_status ?? 'n/a') }}">
                     <div>
                         <label for="total_amount" class="field-label">Total Nilai Faktur (Rp)</label>
                         <input id="total_amount" name="total_amount" type="number" min="0" step="any" 
@@ -143,18 +171,9 @@
                                class="field-input font-mono font-bold text-slate-900 @error('total_amount') border-rose-400 @enderror">
                         @error('total_amount') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
                     </div>
-
-                    <div>
-                        <label for="payment_status" class="field-label">Status Pembayaran</label>
-                        <select id="payment_status" name="payment_status" class="field-input">
-                            @foreach (['belum_lunas' => 'Belum Lunas', 'lunas' => 'Lunas', 'n/a' => 'Bukan Tagihan (N/A)'] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('payment_status', $document->payment_status) === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
                 </div>
 
-                {{-- Invoice Items Breakdown --}}
+               
                 <fieldset id="items-fieldset" class="pt-4 border-t border-slate-100">
                     <div class="flex items-center justify-between mb-3">
                         <legend class="text-xs font-bold uppercase tracking-wider text-slate-700">Rincian Barang / Item Nota</legend>
@@ -168,13 +187,6 @@
 
                     <div id="items" class="space-y-2">
                         @foreach ($rows as $index => $row)
-                            @include('documents._item-row', ['index' => $index, 'row' => $row])
-                        @endforeach
-                    </div>
-                    @error('items.*.item_name') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    @error('items.*.quantity') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                    @error('items.*.unit_price') <p class="mt-1.5 text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
-                </fieldset>
                             @include('documents._item-row', ['index' => $index, 'row' => $row])
                         @endforeach
                     </div>
@@ -224,6 +236,9 @@
         // Sync Tampilan Sesuai Jenis Dokumen (CV vs Faktur)
         const catSelect = document.getElementById('category_id');
         const dueDateWrap = document.getElementById('due-date-container');
+        const cvPhoneContainer = document.getElementById('cv-phone-container');
+        const cvEmailContainer = document.getElementById('cv-email-container');
+        const cvAddressContainer = document.getElementById('cv-address-container');
         const finGroup = document.getElementById('financial-group');
         const itemsFieldset = document.getElementById('items-fieldset');
         const labelEntity = document.getElementById('label-entity_name');
@@ -240,14 +255,20 @@
                 if (dueDateWrap) dueDateWrap.classList.add('hidden');
                 if (finGroup) finGroup.classList.add('hidden');
                 if (itemsFieldset) itemsFieldset.classList.add('hidden');
+                if (cvPhoneContainer) cvPhoneContainer.classList.remove('hidden');
+                if (cvEmailContainer) cvEmailContainer.classList.remove('hidden');
+                if (cvAddressContainer) cvAddressContainer.classList.remove('hidden');
 
                 if (labelEntity) labelEntity.textContent = 'Nama Lengkap Pelamar / Karyawan';
-                if (labelDocNum) labelDocNum.textContent = 'NIK / Nomor Kontak / WhatsApp';
-                if (labelDocDate) labelDocDate.textContent = 'Tanggal Berkas / Lahir';
+                if (labelDocNum) labelDocNum.textContent = 'Nomor Berkas CV / NIK (Opsional)';
+                if (labelDocDate) labelDocDate.textContent = 'Tanggal Berkas Dibuat';
             } else {
                 if (dueDateWrap) dueDateWrap.classList.remove('hidden');
                 if (finGroup) finGroup.classList.remove('hidden');
                 if (itemsFieldset) itemsFieldset.classList.remove('hidden');
+                if (cvPhoneContainer) cvPhoneContainer.classList.add('hidden');
+                if (cvEmailContainer) cvEmailContainer.classList.add('hidden');
+                if (cvAddressContainer) cvAddressContainer.classList.add('hidden');
 
                 if (labelEntity) labelEntity.textContent = 'Supplier / Instansi / Toko';
                 if (labelDocNum) labelDocNum.textContent = 'Nomor Faktur / Invoice';

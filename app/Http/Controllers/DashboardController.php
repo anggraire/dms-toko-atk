@@ -4,38 +4,27 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Document;
-use App\Services\ReminderService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __construct(private ReminderService $reminderService)
-    {
-    }
-
     public function index(Request $request): View
     {
-        // Mengambil dokumen terbaru yang sudah tersimpan / diarsipkan
-        $documents = Document::with(['category', 'creator'])
+        // Mengambil dokumen terbaru dengan select kolom spesifik (performa tinggi untuk 1000+ data)
+        $documents = Document::with(['category:id,name,slug'])
             ->where('status', '!=', Document::STATUS_DRAFT)
-            ->latest()
+            ->latest('document_date')
+            ->latest('id')
             ->take(8)
-            ->get();
+            ->get(['id', 'title', 'document_number', 'entity_name', 'document_date', 'category_id', 'file_mime_type', 'file_size', 'created_at']);
 
         // Statistik ringkas untuk dashboard
         $totalDocuments = Document::where('status', '!=', Document::STATUS_DRAFT)->count();
         $totalAmountSum = Document::where('status', '!=', Document::STATUS_DRAFT)->sum('total_amount');
-        
-        // Dokumen tagihan belum lunas
-        $unpaidCount = Document::where('payment_status', 'belum_lunas')->count();
-
-        // Pengingat tagihan mendekati & lewat jatuh tempo (ReminderService)
-        $dueSoonDocuments = $this->reminderService->getDueSoon(7, 5);
-        $overdueCount = $this->reminderService->countOverdue();
 
         // Ambil data kategori beserta jumlah dokumen tersimpan
-        $categoriesList = Category::orderBy('name')->get();
+        $categoriesList = Category::orderBy('name')->get(['id', 'name', 'slug']);
         $categories = Category::withCount(['documents' => function ($q) {
             $q->where('status', '!=', Document::STATUS_DRAFT);
         }])->get()->keyBy('slug');
@@ -43,7 +32,7 @@ class DashboardController extends Controller
         // ═══════════════════════════════════════════════════════════════
         // REKAPITULASI DOKUMEN (FITUR REKAP DI DASHBOARD)
         // ═══════════════════════════════════════════════════════════════
-        $rekapQuery = Document::with(['category', 'creator'])
+        $rekapQuery = Document::with(['category:id,name,slug'])
             ->where('status', '!=', Document::STATUS_DRAFT);
 
         if ($startDate = $request->input('start_date')) {
@@ -58,23 +47,24 @@ class DashboardController extends Controller
             $rekapQuery->where('category_id', $categoryId);
         }
 
-        $rekapDocuments = $rekapQuery->latest('document_date')->take(20)->get();
+        $rekapDocuments = $rekapQuery->latest('document_date')
+            ->take(20)
+            ->get(['id', 'title', 'document_number', 'entity_name', 'document_date', 'category_id', 'total_amount', 'created_at']);
 
         // Ringkasan Rekap
         $cvCategory = $categories->get('cv-karyawan');
         $fakturCategory = $categories->get('faktur');
 
-        $cvTotalCount = $cvCategory?->documents_count ?? Document::whereHas('category', fn($q) => $q->where('slug', 'cv-karyawan'))->where('status', '!=', Document::STATUS_DRAFT)->count();
-        $fakturTotalCount = $fakturCategory?->documents_count ?? Document::whereHas('category', fn($q) => $q->where('slug', 'faktur'))->where('status', '!=', Document::STATUS_DRAFT)->count();
-        $fakturTotalAmount = Document::whereHas('category', fn($q) => $q->where('slug', 'faktur'))->where('status', '!=', Document::STATUS_DRAFT)->sum('total_amount');
+        $cvTotalCount = $cvCategory?->documents_count ?? 0;
+        $fakturTotalCount = $fakturCategory?->documents_count ?? 0;
+        $fakturTotalAmount = $fakturCategory
+            ? Document::where('category_id', $fakturCategory->id)->where('status', '!=', Document::STATUS_DRAFT)->sum('total_amount')
+            : 0;
 
         return view('dashboard.index', [
             'documents' => $documents,
             'totalDocuments' => $totalDocuments,
             'totalAmountSum' => $totalAmountSum,
-            'unpaidCount' => $unpaidCount,
-            'dueSoonDocuments' => $dueSoonDocuments,
-            'overdueCount' => $overdueCount,
             'categories' => $categories,
             'categoriesList' => $categoriesList,
             // Rekap Data

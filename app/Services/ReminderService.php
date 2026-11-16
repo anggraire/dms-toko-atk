@@ -7,9 +7,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 class ReminderService
 {
-    /**
-     * Ambil dokumen belum lunas yang jatuh tempo dalam $days hari ke depan (atau sudah lewat).
-     */
+  
     public function getDueSoon(int $days = 7, int $limit = 5): Collection
     {
         return Document::with(['category', 'creator'])

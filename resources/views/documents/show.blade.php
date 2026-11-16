@@ -91,7 +91,7 @@
 
                 <div class="grid gap-y-4 gap-x-6 sm:grid-cols-2 text-sm">
                     <div>
-                        <span class="block text-xs font-semibold text-slate-400">{{ $isCv ? 'NIK / Nomor Kontak (HP/WA)' : 'Nomor Dokumen / Invoice' }}</span>
+                        <span class="block text-xs font-semibold text-slate-400">{{ $isCv ? 'Nomor Berkas CV / NIK' : 'Nomor Dokumen / Invoice' }}</span>
                         <span class="mt-0.5 block font-mono font-bold text-slate-900">{{ $dash($document->document_number) }}</span>
                     </div>
 
@@ -108,29 +108,28 @@
                     </div>
 
                     <div>
-                        <span class="block text-xs font-semibold text-slate-400">{{ $isCv ? 'Tanggal Berkas / Lahir' : 'Tanggal Faktur' }}</span>
+                        <span class="block text-xs font-semibold text-slate-400">{{ $isCv ? 'Tanggal Berkas Dibuat' : 'Tanggal Faktur' }}</span>
                         <span class="mt-0.5 block font-medium text-slate-800">{{ $dash($document->document_date?->translatedFormat('d F Y')) }}</span>
                     </div>
 
-                    @if (! $isCv)
+                    @if ($isCv)
                         <div>
-                            <span class="block text-xs font-semibold text-slate-400">Status Pembayaran</span>
-                            <div class="mt-0.5">
-                                @if ($document->payment_status === 'lunas')
-                                    <span class="badge-emerald">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-brand-500"></span>
-                                        Lunas
-                                    </span>
-                                @elseif ($document->payment_status === 'belum_lunas')
-                                    <span class="badge-amber">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-                                        Belum Lunas
-                                    </span>
-                                @else
-                                    <span class="badge-slate">Bukan Tagihan (N/A)</span>
-                                @endif
-                            </div>
+                            <span class="block text-xs font-semibold text-slate-400">No. HP / WhatsApp Pelamar</span>
+                            <span class="mt-0.5 block font-mono font-semibold text-slate-800">{{ $dash($document->phone_number) }}</span>
                         </div>
+
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-400">Alamat Email Pelamar</span>
+                            <span class="mt-0.5 block font-mono font-semibold text-slate-800">{{ $dash($document->email) }}</span>
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <span class="block text-xs font-semibold text-slate-400">Alamat Tempat Tinggal Pelamar</span>
+                            <span class="mt-0.5 block font-medium text-slate-800">{{ $dash($document->address) }}</span>
+                        </div>
+                    @endif
+
+                    @if (! $isCv)
 
                         <div>
                             <span class="block text-xs font-semibold text-slate-400">Batas Jatuh Tempo</span>
@@ -224,15 +223,7 @@
                     @endif
                 </div>
 
-                @if ($document->ocr_text)
-                    <details class="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
-                        <summary class="cursor-pointer text-xs font-bold text-slate-700 select-none flex items-center justify-between">
-                            <span>Teks Hasil Ekstraksi OCR</span>
-                            <span class="text-[10px] text-slate-400 font-normal">Klik untuk buka/tutup</span>
-                        </summary>
-                        <pre class="mt-2.5 max-h-56 overflow-auto font-mono text-[11px] leading-relaxed text-slate-700 whitespace-pre-wrap rounded-lg bg-white p-3 border border-slate-200/80">{{ $document->ocr_text }}</pre>
-                    </details>
-                @endif
+
             </div>
         </div>
     </div>

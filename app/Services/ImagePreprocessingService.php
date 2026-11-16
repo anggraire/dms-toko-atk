@@ -4,15 +4,6 @@ namespace App\Services;
 
 use Throwable;
 
-/**
- * Praproses gambar dengan PHP GD (tanpa OpenCV), dua jalur:
- *  - gray : abu-abu + kontras. Untuk teks cetak (termasuk cetakan berwarna merah).
- *  - red  : hanya channel merah. Kertas pink/merah dan stempel merah menjadi putih,
- *           tinta biru/hitam tetap gelap. Untuk area tabel dan angka.
- *  - stamp: kebalikannya, hanya tinta merah pekat (stempel) yang tersisa. Dipotong pas pada
- *           stempel; null kalau tidak ada tinta merah yang berbentuk stempel.
- * Jalur gray dan red berukuran sama, jadi koordinat kata dari satu jalur berlaku di jalur lain.
- */
 class ImagePreprocessingService
 {
     private const MAX_PIXELS = 25000000;
@@ -20,38 +11,58 @@ class ImagePreprocessingService
     private const MAX_WIDTH = 1800;
 
     /**
-     * @return array{gray: string, red: string, stamp: ?string, temp: string[]}|null  null kalau gagal / GD tidak aktif
+     * Jalur abu-abu untuk teks cetak (dipakai CV Karyawan maupun Faktur).
+     * Murah: tidak ada putaran piksel, hanya filter GD.
+     *
+     * @return array{gray: string, temp: string[]}|null  null kalau gagal / GD tidak aktif
      */
-    public function variants(string $path): ?array
+    public function gray(string $path): ?array
     {
-        if (! function_exists('imagecreatetruecolor')) {
-            return null;
-        }
-
         try {
-            $info = @getimagesize($path);
-
-            if (! $info || ($info[0] * $info[1]) > self::MAX_PIXELS) {
-                return null;
-            }
-
-            // Jangan menaikkan memory_limit secara paksa; biarkan batas server mengendalikan RAM.
-
-            $src = $this->load($path, $info[2]);
+            $src = $this->loadNormalized($path);
 
             if (! $src) {
                 return null;
             }
 
-            $src = $this->fixOrientation($src, $path, $info[2]);
-            $src = $this->normalizeWidth($src);
+            imagefilter($src, IMG_FILTER_GRAYSCALE);
+            imagefilter($src, IMG_FILTER_CONTRAST, -25);
+
+            $grayPath = $this->tempPath();
+            imagepng($src, $grayPath);
+            imagedestroy($src);
+
+            return ['gray' => $grayPath, 'temp' => [$grayPath]];
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
+    /**
+     * Jalur warna, KHUSUS Faktur (tabel berwarna, kertas berwarna, stempel LUNAS).
+     * Mahal karena ada putaran piksel di PHP, jadi CV Karyawan tidak memanggil ini.
+     * Gambar dinormalisasi dengan cara yang sama seperti gray(), jadi koordinat kata
+     * dari kedua jalur sebangun.
+     *
+     *  - red  : nilai R dijadikan abu-abu.
+     *  - stamp: "kemerahan" (R dikurangi G/B terbesar) dibalik, sehingga hanya merah pekat yang gelap.
+     *
+     * @return array{red: string, stamp: ?string, temp: string[]}|null
+     */
+    public function color(string $path): ?array
+    {
+        try {
+            $src = $this->loadNormalized($path);
+
+            if (! $src) {
+                return null;
+            }
 
             $width = imagesx($src);
             $height = imagesy($src);
 
-            // Satu putaran piksel untuk dua jalur:
-            //  - red  : nilai R dijadikan abu-abu.
-            //  - stamp: "kemerahan" (R dikurangi G/B terbesar) dibalik, sehingga hanya merah pekat yang gelap.
             $red = imagecreatetruecolor($width, $height);
             $stamp = imagecreatetruecolor($width, $height);
             imagefill($stamp, 0, 0, imagecolorallocate($stamp, 255, 255, 255));
@@ -87,27 +98,21 @@ class ImagePreprocessingService
                     }
                 }
             }
+
+            imagedestroy($src);
             imagefilter($red, IMG_FILTER_CONTRAST, -25);
 
             $stampPath = $this->saveStampCrop($stamp, $width, $height, $ink, $minX, $minY, $maxX, $maxY);
             imagedestroy($stamp);
 
-            // Jalur abu-abu biasa.
-            imagefilter($src, IMG_FILTER_GRAYSCALE);
-            imagefilter($src, IMG_FILTER_CONTRAST, -25);
-
-            $grayPath = $this->tempPath();
             $redPath = $this->tempPath();
-            imagepng($src, $grayPath);
             imagepng($red, $redPath);
-            imagedestroy($src);
             imagedestroy($red);
 
             return [
-                'gray' => $grayPath,
                 'red' => $redPath,
                 'stamp' => $stampPath,
-                'temp' => array_values(array_filter([$grayPath, $redPath, $stampPath])),
+                'temp' => array_values(array_filter([$redPath, $stampPath])),
             ];
         } catch (Throwable $e) {
             report($e);
@@ -116,10 +121,32 @@ class ImagePreprocessingService
         }
     }
 
-    /**
-     * Potong area dari file PNG hasil variants(), perbesar, beri bingkai putih.
-     * Mengembalikan path PNG sementara (hapus dengan cleanup()), atau null kalau area terlalu kecil.
-     */
+    /** Muat gambar, putar sesuai EXIF, lalu samakan lebarnya. Null kalau GD mati / gambar tidak valid. */
+    private function loadNormalized(string $path)
+    {
+        if (! function_exists('imagecreatetruecolor')) {
+            return null;
+        }
+
+        $info = @getimagesize($path);
+
+        if (! $info || ($info[0] * $info[1]) > self::MAX_PIXELS) {
+            return null;
+        }
+
+        // Jangan menaikkan memory_limit secara paksa; biarkan batas server mengendalikan RAM.
+
+        $src = $this->load($path, $info[2]);
+
+        if (! $src) {
+            return null;
+        }
+
+        $src = $this->fixOrientation($src, $path, $info[2]);
+
+        return $this->normalizeWidth($src);
+    }
+
     public function crop(string $pngPath, int $x, int $y, int $width, int $height, int $scale = 3): ?string
     {
         if (! function_exists('imagecreatefrompng')) {
@@ -178,10 +205,7 @@ class ImagePreprocessingService
         }
     }
 
-    /**
-     * Satu kandidat bacaan stempel: putar (meluruskan stempel yang miring), buang bingkai
-     * dengan memotong bagian tepi, lalu perbesar 2x. Dicoba beberapa sudut/margin oleh pemanggil.
-     */
+    
     public function stampCandidate(string $stampPng, int $angle, float $margin): ?string
     {
         try {
@@ -240,7 +264,7 @@ class ImagePreprocessingService
         }
     }
 
-    /** Simpan potongan stempel kalau tinta merahnya kompak dan berbentuk stempel (persegi panjang). */
+    
     private function saveStampCrop($stamp, int $width, int $height, int $ink, int $minX, int $minY, int $maxX, int $maxY): ?string
     {
         $area = $width * $height;
@@ -302,7 +326,6 @@ class ImagePreprocessingService
             return false;
         }
 
-        // Latar transparan (PNG/WEBP) dijadikan putih, kalau tidak jadi hitam.
         $width = imagesx($image);
         $height = imagesy($image);
         $canvas = imagecreatetruecolor($width, $height);

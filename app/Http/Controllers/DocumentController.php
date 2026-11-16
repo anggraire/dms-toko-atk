@@ -28,7 +28,24 @@ class DocumentController extends Controller
 
     public function index(Request $request): View
     {
-        $query = Document::with(['category', 'creator']);
+        // Select kolom spesifik (menghindari load teks ocr yang besar, optimasi performa 1000+ data)
+        $query = Document::with(['category:id,name,slug'])
+            ->select([
+                'id',
+                'title',
+                'document_number',
+                'entity_name',
+                'phone_number',
+                'email',
+                'address',
+                'document_date',
+                'category_id',
+                'file_mime_type',
+                'file_size',
+                'total_amount',
+                'created_at',
+                'status',
+            ]);
 
         // Filter status (default: selain draft)
         if ($status = $request->input('status')) {
@@ -39,13 +56,12 @@ class DocumentController extends Controller
             $query->where('status', '!=', Document::STATUS_DRAFT);
         }
 
-        // Filter pencarian berdasarkan judul, nomor dokumen, atau supplier
+        // Filter pencarian berdasarkan judul, nomor dokumen, atau supplier/pelamar
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                   ->orWhere('document_number', 'like', "%{$search}%")
-                  ->orWhere('entity_name', 'like', "%{$search}%")
-                  ->orWhere('ocr_text', 'like', "%{$search}%");
+                  ->orWhere('entity_name', 'like', "%{$search}%");
             });
         }
 
@@ -58,23 +74,8 @@ class DocumentController extends Controller
             });
         }
 
-        // Filter berdasarkan status pembayaran
-        if ($paymentStatus = $request->input('payment_status')) {
-            $query->where('payment_status', $paymentStatus);
-        }
-
-        // Filter dokumen yang memiliki nilai nominal transaksi
-        if ($request->boolean('has_amount')) {
-            $query->where('total_amount', '>', 0);
-        }
-
-        // Filter tagihan mendekati atau lewat jatuh tempo
-        if ($request->boolean('due_soon')) {
-            $query->jatuhTempo(7);
-        }
-
-        $documents = $query->latest()->paginate(10)->withQueryString();
-        $categories = Category::orderBy('name')->get();
+        $documents = $query->latest('document_date')->latest('id')->paginate(25)->withQueryString();
+        $categories = Category::orderBy('name')->get(['id', 'name', 'slug']);
 
         return view('documents.index', [
             'documents' => $documents,
@@ -87,30 +88,71 @@ class DocumentController extends Controller
         return view('documents.create');
     }
 
-    /** Simpan file sebagai draft. OCR dijalankan terpisah dari halaman verifikasi (lihat ocr()). */
+    /** 
+     * Simpan file: Mendukung single file maupun multiple (drag & drop massal).
+     * Berkas disimpan cepat sebagai DRAFT, lalu diarahkan ke form verifikasi untuk cek data sebelum submit.
+     */
     public function store(StoreDocumentRequest $request): RedirectResponse
     {
-        $file = $request->file('document');
-        $originalName = $file->getClientOriginalName();
-        $mime = $file->getMimeType() ?: 'application/octet-stream';
+        $files = $request->file('documents');
+        if (! $files && $request->hasFile('document')) {
+            $files = [$request->file('document')];
+        }
 
-        $path = $file->store('documents', self::DISK);
+        if (empty($files)) {
+            return back()->with('error', 'Pilih minimal satu berkas dokumen.');
+        }
 
-        $document = Document::create([
-            'title' => Str::limit(pathinfo($originalName, PATHINFO_FILENAME), 255, ''),
-            'status' => Document::STATUS_DRAFT,
-            'file_path' => $path,
-            'file_mime_type' => $mime,
-            'file_size' => $file->getSize(),
-            'created_by' => $request->user()->id,
-        ]);
+        $defaultCategories = Category::all()->keyBy('slug');
+        $createdDocuments = [];
 
-        AuditLogger::log('upload', $document->id, "Mengunggah file \"{$originalName}\"");
+        foreach ($files as $file) {
+            $originalName = $file->getClientOriginalName();
+            $mime = $file->getMimeType() ?: 'application/octet-stream';
+            $path = $file->store('documents', self::DISK);
+            $rawTitle = Str::limit(pathinfo($originalName, PATHINFO_FILENAME), 255, '');
 
-        $redirect = redirect()->route('documents.verify', $document->id);
+            // Deteksi cepat jenis kategori dari nama berkas tanpa membebani server
+            $categorySlug = 'cv-karyawan';
+            if (preg_match('/faktur|inv|nota|kwitansi|receipt|tagihan|pembelian|supplier/i', $originalName)) {
+                $categorySlug = 'faktur';
+            } elseif (preg_match('/cv|resume|curriculum|pelamar|lamaran|karyawan/i', $originalName)) {
+                $categorySlug = 'cv-karyawan';
+            }
 
-        if (! $this->ocr->canRead($mime)) {
-            $redirect->with('warning', 'File PDF tidak dibaca otomatis. Isi data dokumen secara manual.');
+            $catId = $defaultCategories[$categorySlug]->id ?? $defaultCategories->first()?->id;
+
+            $document = Document::create([
+                'title' => $rawTitle,
+                'status' => Document::STATUS_DRAFT,
+                'file_path' => $path,
+                'file_mime_type' => $mime,
+                'file_size' => $file->getSize(),
+                'category_id' => $catId,
+                'entity_name' => null,
+                'document_number' => null,
+                'document_date' => now()->toDateString(),
+                'total_amount' => 0,
+                'payment_status' => 'n/a',
+                'importance_level' => 'biasa',
+                'ocr_text' => null,
+                'created_by' => $request->user()->id,
+            ]);
+
+            AuditLogger::log('upload', $document->id, "Mengunggah berkas \"{$originalName}\"");
+            $createdDocuments[] = $document;
+        }
+
+        // Arahkan selalu ke form cek data (verifikasi) sebelum submit permanen
+        $firstDoc = $createdDocuments[0];
+        $totalUploaded = count($createdDocuments);
+
+        $redirect = redirect()->route('documents.verify', $firstDoc->id);
+
+        if ($totalUploaded > 1) {
+            $redirect->with('status', "Berhasil mengunggah {$totalUploaded} berkas. Silakan periksa data berkas pertama sebelum disimpan.");
+        } else {
+            $redirect->with('status', 'Berkas berhasil diunggah. Silakan periksa data sebelum disimpan ke arsip.');
         }
 
         return $redirect;
@@ -175,9 +217,14 @@ class DocumentController extends Controller
         $document = Document::with('items')->findOrFail($id);
         $this->authorizeAccess($document);
 
+        $pendingDraftsCount = Document::where('status', Document::STATUS_DRAFT)
+            ->where('created_by', auth()->id())
+            ->count();
+
         return view('documents.verify', [
             'document' => $document,
             'categories' => Category::orderBy('name')->get(),
+            'pendingDraftsCount' => $pendingDraftsCount,
         ]);
     }
 
@@ -204,6 +251,15 @@ class DocumentController extends Controller
             $total = $items->sum(fn ($item) => $item['quantity'] * $item['unit_price']);
         }
 
+        $data['payment_status'] = $data['payment_status'] ?? 'n/a';
+
+        // Jika nomor dokumen tidak diisi atau jika kategori CV tidak memiliki NIK,
+        // gunakan nomor berkas unik berbasis primary key ID dokumen (contoh: CV-000042)
+        $category = Category::find($data['category_id'] ?? $document->category_id);
+        if (blank($data['document_number'] ?? null)) {
+            $data['document_number'] = $document->generateArchiveNumber($category);
+        }
+
         DB::transaction(function () use ($document, $data, $items, $total) {
             $document->update(array_merge($data, [
                 'total_amount' => $total ?? 0,
@@ -219,9 +275,22 @@ class DocumentController extends Controller
 
         AuditLogger::log('save', $document->id, "Menyimpan dokumen \"{$document->title}\" setelah verifikasi");
 
+        // Periksa apakah masih ada berkas draft lain yang menunggu verifikasi (misal dari multiple upload)
+        $nextDraft = Document::where('status', Document::STATUS_DRAFT)
+            ->where('created_by', $request->user()->id)
+            ->where('id', '!=', $document->id)
+            ->oldest('id')
+            ->first();
+
+        if ($nextDraft) {
+            return redirect()
+                ->route('documents.verify', $nextDraft->id)
+                ->with('status', "Dokumen \"{$document->title}\" berhasil disimpan ke arsip. Lanjut memeriksa berkas berikutnya: {$nextDraft->title}.");
+        }
+
         return redirect()
             ->route('documents.show', $document->id)
-            ->with('status', 'Dokumen berhasil disimpan ke arsip.');
+            ->with('status', 'Dokumen berhasil diverifikasi dan disimpan ke arsip.');
     }
 
     public function show(int $id): View
@@ -288,6 +357,15 @@ class DocumentController extends Controller
         $total = $data['total_amount'] ?? null;
         if (($total === null || (float) $total === 0.0) && $items->isNotEmpty()) {
             $total = $items->sum(fn ($item) => $item['quantity'] * $item['unit_price']);
+        }
+
+        $data['payment_status'] = $data['payment_status'] ?? 'n/a';
+
+        // Jika nomor dokumen tidak diisi atau jika kategori CV tidak memiliki NIK,
+        // gunakan nomor berkas unik berbasis primary key ID dokumen (contoh: CV-000042)
+        $category = Category::find($data['category_id'] ?? $document->category_id);
+        if (blank($data['document_number'] ?? null)) {
+            $data['document_number'] = $document->generateArchiveNumber($category);
         }
 
         DB::transaction(function () use ($document, $data, $items, $total) {

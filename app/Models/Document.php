@@ -20,6 +20,9 @@ class Document extends Model
         'title',
         'document_number',
         'entity_name',
+        'phone_number',
+        'email',
+        'address',
         'document_date',
         'due_date',
         'total_amount',
@@ -88,5 +91,17 @@ class Document extends Model
     public function formattedAmount(): string
     {
         return 'Rp ' . number_format((float) $this->total_amount, 0, ',', '.');
+    }
+
+    /**
+     * Generate nomor dokumen otomatis jika belum diisi (misal untuk CV Karyawan atau faktur tanpa nomor).
+     * Berbasis Primary Key (ID) unik yang dijamin tidak akan sama antar-berkas.
+     */
+    public function generateArchiveNumber(?Category $category = null): string
+    {
+        $cat = $category ?? $this->category;
+        $prefix = ($cat?->slug === 'cv-karyawan') ? 'CV' : 'DOC';
+
+        return sprintf('%s-%06d', $prefix, $this->id);
     }
 }

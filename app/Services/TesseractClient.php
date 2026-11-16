@@ -5,11 +5,10 @@ namespace App\Services;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
 
-/** Pembungkus tipis untuk perintah `tesseract`. Tidak tahu apa pun soal nota. */
 class TesseractClient
 {
     /**
-     * Baca gambar dan kembalikan tiap kata beserta posisinya.
+     * .
      *
      * @return array<int, array{text: string, left: int, top: int, width: int, height: int, conf: float}>
      */
