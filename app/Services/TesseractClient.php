@@ -74,15 +74,19 @@ class TesseractClient
 
     private function exec(string $imagePath, int $psm, string $language, array $options, array $configs): string
     {
+        $threads = max(1, (int) config('ocr.threads', 2));
+        $dpi = max(70, (int) config('ocr.dpi', 150));
+
         $process = new Process([
             config('ocr.tesseract_path'),
             $imagePath,
             'stdout',
             '-l', $language,
             '--psm', (string) $psm,
+            '--dpi', (string) $dpi,
             ...$options,
             ...$configs,
-        ]);
+        ], null, ['OMP_THREAD_LIMIT' => (string) $threads]);
         $process->setTimeout(config('ocr.timeout'));
         $process->mustRun();
 

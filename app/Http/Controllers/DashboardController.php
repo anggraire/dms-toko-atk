@@ -61,12 +61,19 @@ class DashboardController extends Controller
             ? Document::where('category_id', $fakturCategory->id)->where('status', '!=', Document::STATUS_DRAFT)->sum('total_amount')
             : 0;
 
+        $draftQuery = Document::where('status', Document::STATUS_DRAFT);
+        if (! $request->user()->isPemilik()) {
+            $draftQuery->where('created_by', $request->user()->id);
+        }
+        $draftCount = $draftQuery->count();
+
         return view('dashboard.index', [
             'documents' => $documents,
             'totalDocuments' => $totalDocuments,
             'totalAmountSum' => $totalAmountSum,
             'categories' => $categories,
             'categoriesList' => $categoriesList,
+            'draftCount' => $draftCount,
             // Rekap Data
             'rekapDocuments' => $rekapDocuments,
             'rekapCvCount' => $cvTotalCount,

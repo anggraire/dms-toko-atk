@@ -16,4 +16,10 @@ return [
     'min_confidence' => (int) env('OCR_MIN_CONFIDENCE', 30),
 
     'timeout' => (int) env('OCR_TIMEOUT', 60),
+
+    // Batasi thread OpenMP Tesseract agar proses OCR tetap ringan dan tidak membebani CPU.
+    'threads' => (int) env('OCR_THREADS', 2),
+
+    // DPI hint untuk Tesseract agar tidak perlu menebak resolusi gambar.
+    'dpi' => (int) env('OCR_DPI', 150),
 ];

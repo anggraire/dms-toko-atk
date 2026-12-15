@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Category;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateDocumentRequest extends FormRequest
@@ -9,6 +10,33 @@ class UpdateDocumentRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Bersihkan kolom yang tidak relevan dengan jenis dokumen agar input tersembunyi
+     * tidak memicu error validasi yang membuat dokumen tertahan di status draft.
+     */
+    protected function prepareForValidation(): void
+    {
+        $categoryId = $this->input('category_id');
+        if (! $categoryId) {
+            return;
+        }
+
+        $slug = Category::where('id', $categoryId)->value('slug');
+        if ($slug === 'cv-karyawan') {
+            $this->merge([
+                'due_date' => null,
+                'total_amount' => 0,
+                'items' => [],
+            ]);
+        } elseif ($slug === 'faktur') {
+            $this->merge([
+                'phone_number' => null,
+                'email' => null,
+                'address' => null,
+            ]);
+        }
     }
 
     public function rules(): array
@@ -62,6 +90,7 @@ class UpdateDocumentRequest extends FormRequest
             'numeric' => ':attribute harus berupa angka.',
             'integer' => ':attribute harus berupa bilangan bulat.',
             'date' => ':attribute bukan tanggal yang valid.',
+            'email' => ':attribute bukan format email yang valid.',
             'min' => ':attribute tidak boleh kurang dari :min.',
             'max' => ':attribute terlalu besar/panjang.',
         ];

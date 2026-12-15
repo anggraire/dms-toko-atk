@@ -37,6 +37,29 @@
 
 @section('content')
 
+@if (($draftCount ?? 0) > 0)
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/90 px-5 py-3.5 text-amber-950 shadow-sm">
+        <div class="flex items-center gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+                </svg>
+            </span>
+            <div>
+                <p class="text-xs font-extrabold text-amber-950">Ada {{ $draftCount }} Berkas Draft Belum Diverifikasi</p>
+                <p class="text-[11px] text-amber-800">Berkas ini sudah diunggah namun belum disimpan permanen ke arsip.</p>
+            </div>
+        </div>
+        <a href="{{ route('documents.index', ['status' => 'draft']) }}"
+           class="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition-colors">
+            <span>Lihat &amp; Selesaikan Draft</span>
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/>
+            </svg>
+        </a>
+    </div>
+@endif
+
 {{-- ═══════════════════════════════════════════════════════════════
      SECTION 1 — Header Sambutan + Quick Action Buttons
 ═══════════════════════════════════════════════════════════════ --}}

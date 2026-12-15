@@ -7,7 +7,7 @@
 @php
     $isImage = str_starts_with($document->file_mime_type, 'image/');
     $fileUrl = route('documents.file', $document->id);
-    $autoOcr = $isImage && ! $document->ocr_text && ! $errors->any();
+    $autoOcr = $isImage && $document->ocr_text === null && ! $errors->any();
     $dateValue = fn ($field) => old($field, $document->{$field}?->format('Y-m-d'));
     $rows = old('items', $document->items->map(fn ($i) => [
         'item_name' => $i->item_name,
@@ -159,13 +159,17 @@
 
                 @if ($errors->any())
                     <div class="rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-xs font-medium text-rose-800" role="alert">
-                        <div class="flex items-center gap-2 font-bold text-rose-900 mb-1">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <div class="flex items-center gap-2 font-bold text-rose-900 mb-1.5">
+                            <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
                             </svg>
-                            <span>Periksa isian form di bawah ini:</span>
+                            <span>Gagal menyimpan dokumen. Periksa isian berikut:</span>
                         </div>
-                        <p>Ada beberapa kolom yang wajib diisi atau formatnya belum sesuai.</p>
+                        <ul class="list-disc pl-5 space-y-0.5 text-rose-700">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
                     </div>
                 @endif
 
@@ -307,7 +311,10 @@
 
                     {{-- Jatuh Tempo (HANYA MUNCUL DI FAKTUR) --}}
                     <div id="due-date-container">
-                        <label for="due_date" class="field-label">Tanggal Jatuh Tempo</label>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="due_date" class="field-label !mb-0">Tanggal Jatuh Tempo</label>
+                            <span id="badge-due_date" class="hidden text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">OCR Otomatis</span>
+                        </div>
                         <input id="due_date" name="due_date" type="date" value="{{ $dateValue('due_date') }}"
                                class="field-input @error('due_date') border-rose-400 @enderror">
                         <p class="mt-1 text-[11px] text-slate-400">Batas akhir pembayaran tagihan faktur</p>
@@ -370,15 +377,27 @@
                 </div>
 
                 {{-- Action Submit Footer --}}
-                <div class="flex items-center justify-between border-t border-slate-100 pt-6">
-                    <a href="{{ route('documents.index') }}" class="btn-secondary">Batal</a>
-                    <button type="submit" class="btn-primary !px-7 !py-3 shadow-lg shadow-brand-600/25">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-6">
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('documents.index') }}" class="btn-secondary" title="Keluar dan simpan sementara sebagai draft">Simpan Nanti</a>
+                        <button type="submit" form="discard-draft-form"
+                                onclick="return confirm('Batalkan dan hapus berkas draft ini dari database secara permanen?')"
+                                class="btn-danger !bg-white !text-rose-600 !border !border-rose-200 hover:!bg-rose-50">
+                            Hapus Draft
+                        </button>
+                    </div>
+                    <button id="verify-submit-btn" type="submit" class="btn-primary !px-7 !py-3 shadow-lg shadow-brand-600/25">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
                         </svg>
                         <span>Simpan Permanen ke Arsip</span>
                     </button>
                 </div>
+            </form>
+
+            <form id="discard-draft-form" method="POST" action="{{ route('documents.verify.discard', $document->id) }}" class="hidden">
+                @csrf
+                @method('DELETE')
             </form>
         </section>
     </div>
@@ -395,8 +414,10 @@
         const list = document.getElementById('items');
         const template = document.getElementById('item-template');
         let counter = Date.now();
+        window.__dmsItemsDirty = false;
 
         document.getElementById('add-item').addEventListener('click', () => {
+            window.__dmsItemsDirty = true;
             const html = template.innerHTML.replaceAll('__INDEX__', counter++);
             list.insertAdjacentHTML('beforeend', html);
             list.lastElementChild.querySelector('input').focus();
@@ -404,76 +425,71 @@
 
         list.addEventListener('click', (event) => {
             const button = event.target.closest('[data-remove-item]');
-            if (button) button.closest('[data-item-row]').remove();
+            if (button) {
+                window.__dmsItemsDirty = true;
+                button.closest('[data-item-row]').remove();
+            }
+        });
+
+        list.addEventListener('input', () => {
+            window.__dmsItemsDirty = true;
         });
     })();
 
-    // ─── Image Viewer: Canvas Sharpen + Zoom/Pan yang stabil ──────────────────────
+    // ─── Image Viewer: Zoom/Pan ringan tanpa canvas pixel loop ──────────────────────
     (function () {
         const viewport  = document.getElementById('image-viewport');
         const img       = document.getElementById('viewer-img');
-        const canvas    = document.getElementById('viewer-canvas');
-        const badge     = document.getElementById('enhance-badge');
         const zoomText  = document.getElementById('zoom-level-text');
 
         if (!viewport || !img) return;
 
-        // ── State ──────────────────────────────────────────────────────────────
-        let sc       = 1;      // current scale
-        let tx       = 0;      // pan X (screen pixels, NOT scaled)
-        let ty       = 0;      // pan Y (screen pixels, NOT scaled)
-        let rot      = 0;      // rotation degrees
+        let sc       = 1;
+        let tx       = 0;
+        let ty       = 0;
+        let rot      = 0;
         let dragging = false;
         let dragX    = 0;
         let dragY    = 0;
 
-        // Elemen aktif: canvas jika tersedia, fallback ke img
-        const el = () => (canvas && canvas.style.display !== 'none') ? canvas : img;
-
-        // ── Transform: urutan BENAR → translate dulu (screen-space), lalu scale ──
         function commit() {
-            el().style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(${sc})`;
+            img.style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(${sc})`;
             if (zoomText) zoomText.textContent = Math.round(sc * 100) + '%';
         }
 
         function reset() { sc = 1; tx = 0; ty = 0; rot = 0; commit(); }
 
-        // ── Zoom menuju titik kursor (cursor-centered zoom) ───────────────────
         function zoomTo(newSc, cursorClientX, cursorClientY) {
             newSc = Math.min(10, Math.max(0.2, newSc));
 
-            // Titik kursor relatif terhadap tengah viewport
-            const vr   = viewport.getBoundingClientRect();
-            const cx   = cursorClientX - vr.left - vr.width  / 2;
-            const cy   = cursorClientY - vr.top  - vr.height / 2;
+            const vr = viewport.getBoundingClientRect();
+            const targetX = cursorClientX ?? (vr.left + vr.width / 2);
+            const targetY = cursorClientY ?? (vr.top + vr.height / 2);
+            const cx = targetX - vr.left - vr.width  / 2;
+            const cy = targetY - vr.top  - vr.height / 2;
 
-            // Sesuaikan pan agar titik di bawah kursor tidak bergerak
             tx = cx + (tx - cx) * (newSc / sc);
             ty = cy + (ty - cy) * (newSc / sc);
             sc = newSc;
             commit();
         }
 
-        // ── Tombol toolbar ────────────────────────────────────────────────────
         document.getElementById('btn-zoom-in')   ?.addEventListener('click', () => zoomTo(sc * 1.3));
         document.getElementById('btn-zoom-out')  ?.addEventListener('click', () => zoomTo(sc / 1.3));
         document.getElementById('btn-zoom-reset')?.addEventListener('click', reset);
         document.getElementById('btn-rotate')    ?.addEventListener('click', () => { rot = (rot + 90) % 360; commit(); });
 
         document.getElementById('btn-open-lightbox')?.addEventListener('click', () => {
-            const src = el().tagName === 'CANVAS' ? el().toDataURL('image/png') : el().src;
             const w = window.open('', '_blank', 'width=1280,height=960,scrollbars=yes');
-            w?.document.write(`<html><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh"><img src="${src}" style="max-width:100%;height:auto;" title="Klik kanan → Simpan gambar"></body></html>`);
+            w?.document.write(`<html><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh"><img src="${img.src}" style="max-width:100%;height:auto;" title="Klik kanan → Simpan gambar"></body></html>`);
         });
 
-        // ── Scroll wheel zoom (cursor-centered) ───────────────────────────────
         viewport.addEventListener('wheel', (e) => {
             e.preventDefault();
             const factor = e.deltaY < 0 ? 1.15 : 0.87;
             zoomTo(sc * factor, e.clientX, e.clientY);
         }, { passive: false });
 
-        // ── Drag Pan (screen-space delta — tidak perlu dibagi scale) ──────────
         viewport.addEventListener('mousedown', (e) => {
             e.preventDefault();
             dragging = true;
@@ -484,11 +500,11 @@
 
         window.addEventListener('mousemove', (e) => {
             if (!dragging) return;
-            tx += e.clientX - dragX;   // delta langsung dalam screen pixels
+            tx += e.clientX - dragX;
             ty += e.clientY - dragY;
             dragX = e.clientX;
             dragY = e.clientY;
-            el().style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(${sc})`;
+            img.style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(${sc})`;
         });
 
         window.addEventListener('mouseup', () => {
@@ -496,10 +512,7 @@
             viewport.style.cursor = '';
         });
 
-        // ── Touch pinch-to-zoom & drag (mobile) ───────────────────────────────
         let lastTouchDist = null;
-        let lastTouchMidX = null;
-        let lastTouchMidY = null;
 
         viewport.addEventListener('touchstart', (e) => {
             if (e.touches.length === 1) {
@@ -512,8 +525,6 @@
                 const dx = e.touches[1].clientX - e.touches[0].clientX;
                 const dy = e.touches[1].clientY - e.touches[0].clientY;
                 lastTouchDist = Math.hypot(dx, dy);
-                lastTouchMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-                lastTouchMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
             }
         }, { passive: true });
 
@@ -524,7 +535,7 @@
                 ty += e.touches[0].clientY - dragY;
                 dragX = e.touches[0].clientX;
                 dragY = e.touches[0].clientY;
-                el().style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(${sc})`;
+                img.style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(${sc})`;
             }
             if (e.touches.length === 2 && lastTouchDist !== null) {
                 const dx   = e.touches[1].clientX - e.touches[0].clientX;
@@ -534,8 +545,6 @@
                 const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
                 zoomTo(sc * (dist / lastTouchDist), midX, midY);
                 lastTouchDist = dist;
-                lastTouchMidX = midX;
-                lastTouchMidY = midY;
             }
         }, { passive: false });
 
@@ -543,149 +552,29 @@
             dragging = false;
             lastTouchDist = null;
         }, { passive: true });
-
-        // ── Canvas Hi-DPI Render: gambar diperbesar sesuai ukuran tampilan nyata ──
-        // Strategi: ukur viewport display size → render canvas di ukuran itu × DPR
-        // Hasilnya: 1 piksel canvas = 1 piksel fisik layar → tidak ada blur resize
-        function sharpenKernel(ctx, w, h) {
-            try {
-                const src = ctx.getImageData(0, 0, w, h);
-                const dst = ctx.createImageData(w, h);
-                const s = src.data, d = dst.data;
-                // Unsharp mask 3×3: edge-enhance tanpa noise berlebihan
-                const k = [0, -1, 0, -1, 5, -1, 0, -1, 0];
-                for (let y = 0; y < h; y++) {
-                    for (let x = 0; x < w; x++) {
-                        let r = 0, g = 0, b = 0;
-                        for (let ky = 0; ky < 3; ky++) {
-                            for (let kx = 0; kx < 3; kx++) {
-                                const px = Math.min(Math.max(x + kx - 1, 0), w - 1);
-                                const py = Math.min(Math.max(y + ky - 1, 0), h - 1);
-                                const i  = (py * w + px) * 4;
-                                const kv = k[ky * 3 + kx];
-                                r += s[i] * kv; g += s[i+1] * kv; b += s[i+2] * kv;
-                            }
-                        }
-                        const oi = (y * w + x) * 4;
-                        d[oi]   = Math.min(255, Math.max(0, r));
-                        d[oi+1] = Math.min(255, Math.max(0, g));
-                        d[oi+2] = Math.min(255, Math.max(0, b));
-                        d[oi+3] = s[oi+3];
-                    }
-                }
-                ctx.putImageData(dst, 0, 0);
-            } catch (_) { /* CORS / tainted canvas — skip */ }
-        }
-
-        function renderHiDpi(natW, natH) {
-            if (!canvas || !natW || !natH) return;
-
-            // ① Ukuran display aktual elemen img di layar (CSS pixels)
-            //    Gunakan img karena masih display:block sebelum diganti canvas
-            const dispW = img.offsetWidth  || img.clientWidth  || natW;
-            const dispH = img.offsetHeight || img.clientHeight || natH;
-
-            // ② Device Pixel Ratio: 1 pada layar biasa, 2 pada Retina/4K, dst.
-            const dpr = Math.min(window.devicePixelRatio || 1, 3);
-
-            // ③ Ukuran canvas fisik = tampilan × DPR, capped di 4096 agar tidak OOM
-            const physW = Math.min(Math.round(dispW * dpr), 4096);
-            const physH = Math.min(Math.round(dispH * dpr), 4096);
-
-            // ④ Skala: hitung ratio agar gambar asli mengisi canvas fisik
-            //    gunakan 'contain' (tidak crop) — sama seperti object-contain
-            const ratioW = physW / natW;
-            const ratioH = physH / natH;
-            const ratio  = Math.min(ratioW, ratioH);         // contain
-            const drawW  = Math.round(natW * ratio);
-            const drawH  = Math.round(natH * ratio);
-            const offX   = Math.round((physW - drawW) / 2);
-            const offY   = Math.round((physH - drawH) / 2);
-
-            // ⑤ Upscale progresif 2x agar tidak langsung dari resolusi rendah ke besar
-            //    (direct bilinear dari 400→1200+ menghasilkan blur, stepwise lebih tajam)
-            let stepCanvas = document.createElement('canvas');
-            stepCanvas.width  = natW;
-            stepCanvas.height = natH;
-            const sc0 = stepCanvas.getContext('2d');
-            sc0.imageSmoothingEnabled = true;
-            sc0.imageSmoothingQuality = 'high';
-            sc0.drawImage(img, 0, 0, natW, natH);
-
-            let curW = natW, curH = natH;
-            const targetW = drawW, targetH = drawH;
-            while (curW < targetW * 0.6 || curH < targetH * 0.6) {
-                const nW = Math.min(curW * 2, targetW);
-                const nH = Math.min(curH * 2, targetH);
-                const stepC = document.createElement('canvas');
-                stepC.width = nW; stepC.height = nH;
-                const sCtx = stepC.getContext('2d');
-                sCtx.imageSmoothingEnabled = true;
-                sCtx.imageSmoothingQuality = 'high';
-                sCtx.drawImage(stepCanvas, 0, 0, nW, nH);
-                stepCanvas = stepC; curW = nW; curH = nH;
-            }
-
-            // ⑥ Render ke canvas utama dengan background hitam (sama seperti viewport bg)
-            canvas.width  = physW;
-            canvas.height = physH;
-            // CSS size = tampilan logical (bukan fisik) → browser tidak perlu scale lagi
-            canvas.style.width  = dispW + 'px';
-            canvas.style.height = dispH + 'px';
-
-            const ctx = canvas.getContext('2d');
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.fillStyle = '#030712'; // slate-950 sama dengan bg viewport
-            ctx.fillRect(0, 0, physW, physH);
-            ctx.drawImage(stepCanvas, offX, offY, drawW, drawH);
-
-            // ⑦ Sharpen hanya jika gambar asli kecil (upscaling agresif → perlu tajam)
-            if (natW < 900 || natH < 900) {
-                sharpenKernel(ctx, physW, physH);
-            }
-
-            // ⑧ Ganti img dengan canvas (class identik agar transform/pan tetap jalan)
-            canvas.className = img.className;
-            // Override width/height CSS yang tadi di-set oleh step ⑥
-            canvas.style.width  = dispW + 'px';
-            canvas.style.height = dispH + 'px';
-            canvas.style.maxHeight = '';  // lepas max-h dari className supaya tidak conflik
-            img.style.display = 'none';
-            canvas.style.display = 'block';
-            if (badge) badge.classList.remove('hidden');
-        }
-
-        function enhance(natW, natH) {
-            // Tunggu sampai img ter-render di DOM agar offsetWidth valid
-            if (img.offsetWidth === 0) {
-                // Belum di-layout — coba lagi setelah paint
-                requestAnimationFrame(() => enhance(natW, natH));
-                return;
-            }
-            renderHiDpi(natW, natH);
-        }
-
-        if (img.complete && img.naturalWidth > 0) {
-            enhance(img.naturalWidth, img.naturalHeight);
-        } else {
-            img.addEventListener('load', () => enhance(img.naturalWidth, img.naturalHeight));
-        }
     })();
 </script>
 @endpush
 
-@if ($isImage)
 @push('scripts')
 <script>
     (function () {
         const form = document.getElementById('verify-form');
+        const submitBtn = document.getElementById('verify-submit-btn');
         const runButton = document.getElementById('ocr-run');
         const statusEl = document.getElementById('ocr-status');
         const badgeStatus = document.getElementById('ocr-badge-status');
         const warningsEl = document.getElementById('ocr-warnings');
         const token = form.querySelector('input[name="_token"]').value;
         const url = @json(route('documents.ocr', $document->id));
+
+        if (form && submitBtn) {
+            form.addEventListener('submit', () => {
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-70', 'cursor-not-allowed');
+                submitBtn.innerHTML = '<span>Menyimpan ke Arsip...</span>';
+            });
+        }
 
         const labels = {
             title: 'Judul Dokumen',
@@ -696,6 +585,7 @@
             address: 'Alamat Pelamar',
             document_number: 'Nomor Dokumen / Berkas',
             document_date: 'Tanggal Dokumen',
+            due_date: 'Tanggal Jatuh Tempo',
             total_amount: 'Total Nominal',
         };
 
@@ -880,6 +770,31 @@
                 filled.push(labels[name]);
             });
 
+            const itemsContainer = document.getElementById('items');
+            const itemTemplate = document.getElementById('item-template');
+            if (itemsContainer
+                && itemTemplate
+                && !window.__dmsItemsDirty
+                && Array.isArray(fields.items)
+                && fields.items.length > 0
+                && itemsContainer.querySelectorAll('[data-item-row]').length === 0
+            ) {
+                let idxBase = Date.now();
+                fields.items.forEach((item) => {
+                    const rowKey = idxBase++;
+                    const html = itemTemplate.innerHTML.replaceAll('__INDEX__', rowKey);
+                    itemsContainer.insertAdjacentHTML('beforeend', html);
+                    const row = itemsContainer.lastElementChild;
+                    const nameInput = row.querySelector(`[name="items[${rowKey}][item_name]"]`);
+                    const qtyInput = row.querySelector(`[name="items[${rowKey}][quantity]"]`);
+                    const priceInput = row.querySelector(`[name="items[${rowKey}][unit_price]"]`);
+                    if (nameInput) nameInput.value = item.item_name ?? '';
+                    if (qtyInput) qtyInput.value = item.quantity ?? 1;
+                    if (priceInput) priceInput.value = item.unit_price ?? '';
+                });
+                filled.push(`Rincian Barang (${fields.items.length} item)`);
+            }
+
             syncCategoryUi();
             return filled;
         }
@@ -889,7 +804,7 @@
             runButton.classList.add('opacity-60', 'cursor-not-allowed');
             badgeStatus.textContent = 'Memindai...';
             badgeStatus.className = 'badge-amber animate-pulse !text-[10px]';
-            statusEl.textContent = 'Memproses dokumen dengan Tesseract OCR... Mohon tunggu 5 - 15 detik.';
+            statusEl.textContent = 'Memproses dokumen dengan OCR... Mohon tunggu sebentar.';
             showWarnings([]);
 
             try {
@@ -926,11 +841,14 @@
             }
         }
 
-        runButton.addEventListener('click', runOcr);
-        @if ($autoOcr)
-        runOcr();
+        @if ($isImage)
+        if (runButton) {
+            runButton.addEventListener('click', runOcr);
+            @if ($autoOcr)
+            runOcr();
+            @endif
+        }
         @endif
     })();
 </script>
 @endpush
-@endif

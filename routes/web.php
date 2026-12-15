@@ -30,6 +30,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('document.draft')->group(function () {
         Route::get('/documents/{id}/verify', [DocumentController::class, 'verify'])->whereNumber('id')->name('documents.verify');
         Route::put('/documents/{id}/verify', [DocumentController::class, 'updateDraft'])->whereNumber('id')->name('documents.verify.update');
+        Route::delete('/documents/{id}/verify', [DocumentController::class, 'discardDraft'])->whereNumber('id')->name('documents.verify.discard');
         Route::post('/documents/{id}/ocr', [DocumentController::class, 'ocr'])->whereNumber('id')->name('documents.ocr');
     });
 

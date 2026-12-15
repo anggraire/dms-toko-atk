@@ -48,12 +48,21 @@ class DocumentController extends Controller
             ]);
 
         // Filter status (default: selain draft)
-        if ($status = $request->input('status')) {
-            if ($status !== 'all') {
-                $query->where('status', $status);
+        $status = $request->input('status');
+        if ($status === Document::STATUS_DRAFT) {
+            $query->where('status', Document::STATUS_DRAFT);
+            if (! $request->user()->isPemilik()) {
+                $query->where('created_by', $request->user()->id);
             }
-        } else {
+        } elseif ($status && $status !== 'all') {
+            $query->where('status', $status);
+        } elseif ($status !== 'all') {
             $query->where('status', '!=', Document::STATUS_DRAFT);
+        } elseif (! $request->user()->isPemilik()) {
+            $query->where(function ($q) use ($request) {
+                $q->where('status', '!=', Document::STATUS_DRAFT)
+                  ->orWhere('created_by', $request->user()->id);
+            });
         }
 
         // Filter pencarian berdasarkan judul, nomor dokumen, atau supplier/pelamar
@@ -77,9 +86,17 @@ class DocumentController extends Controller
         $documents = $query->latest('document_date')->latest('id')->paginate(25)->withQueryString();
         $categories = Category::orderBy('name')->get(['id', 'name', 'slug']);
 
+        $draftQuery = Document::where('status', Document::STATUS_DRAFT);
+        if (! $request->user()->isPemilik()) {
+            $draftQuery->where('created_by', $request->user()->id);
+        }
+        $draftCount = $draftQuery->count();
+
         return view('documents.index', [
             'documents' => $documents,
             'categories' => $categories,
+            'draftCount' => $draftCount,
+            'activeStatus' => $status,
         ]);
     }
 
@@ -196,10 +213,28 @@ class DocumentController extends Controller
             }
         }
 
-        $document->update(array_merge(
-            ['ocr_text' => $result['text']],
-            array_filter($fields, fn ($value) => $value !== null)
-        ));
+        // Muat ulang status terbaru dari DB untuk mencegah race condition:
+        // jika user sudah menekan "Simpan Permanen" sebelum OCR selesai,
+        // jangan timpa data yang sudah diverifikasi dan disimpan user.
+        $document->refresh();
+        if ($document->isDraft()) {
+            $items = $fields['items'] ?? [];
+            $fillableFields = array_filter(
+                array_diff_key($fields, ['items' => true, 'category_slug' => true]),
+                fn ($value) => $value !== null
+            );
+
+            DB::transaction(function () use ($document, $result, $fillableFields, $items) {
+                $document->update(array_merge(
+                    ['ocr_text' => $result['text']],
+                    $fillableFields
+                ));
+
+                if (! empty($items) && $document->items()->count() === 0) {
+                    $document->items()->createMany($items);
+                }
+            });
+        }
 
         AuditLogger::log('ocr', $document->id, 'Menjalankan OCR pada dokumen');
 
@@ -293,6 +328,44 @@ class DocumentController extends Controller
             ->with('status', 'Dokumen berhasil diverifikasi dan disimpan ke arsip.');
     }
 
+    /** Batalkan dan hapus dokumen yang masih berstatus draft agar tidak menumpuk di database. */
+    public function discardDraft(Request $request, int $id): RedirectResponse
+    {
+        $document = Document::findOrFail($id);
+        $this->authorizeAccess($document);
+
+        abort_unless(
+            $request->user()->isPemilik() || $document->created_by === $request->user()->id,
+            403,
+            'Anda tidak memiliki izin untuk membatalkan draft ini.'
+        );
+
+        $title = $document->title;
+
+        if (Storage::disk(self::DISK)->exists($document->file_path)) {
+            Storage::disk(self::DISK)->delete($document->file_path);
+        }
+
+        $document->delete();
+
+        AuditLogger::log('delete', null, "Membatalkan dan menghapus draft dokumen \"{$title}\"");
+
+        $nextDraft = Document::where('status', Document::STATUS_DRAFT)
+            ->where('created_by', $request->user()->id)
+            ->oldest('id')
+            ->first();
+
+        if ($nextDraft) {
+            return redirect()
+                ->route('documents.verify', $nextDraft->id)
+                ->with('status', "Draft \"{$title}\" dibatalkan. Lanjut ke draft berikutnya: {$nextDraft->title}.");
+        }
+
+        return redirect()
+            ->route('documents.index')
+            ->with('status', "Draft \"{$title}\" berhasil dibatalkan dan dihapus.");
+    }
+
     public function show(int $id): View
     {
         $document = Document::with(['category', 'creator', 'items'])->findOrFail($id);
@@ -369,9 +442,15 @@ class DocumentController extends Controller
         }
 
         DB::transaction(function () use ($document, $data, $items, $total) {
-            $document->update(array_merge($data, [
+            $payload = array_merge($data, [
                 'total_amount' => $total ?? 0,
-            ]));
+            ]);
+
+            if ($document->isDraft()) {
+                $payload['status'] = Document::STATUS_TERSIMPAN;
+            }
+
+            $document->update($payload);
 
             $document->items()->delete();
 
